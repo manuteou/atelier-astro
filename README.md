@@ -202,6 +202,15 @@ DBXtract (absent de l'appli), étoile marquante (absente).
   dans un champ ne peut donc pas le détourner. Ses réponses sont contrôlées (réglages connus, affichés, dans leurs
   bornes) ; rien n'est lancé, la page dit ce qui a changé.
 
+## Abandonner un projet, ou repartir de zéro
+
+- **Abandonner…** (barre du haut, projet ouvert) : arrête les traitements de ce projet puis supprime son dossier de
+  travail (`<CIBLE>_combined`) après confirmation. Les exports pas encore finalisés sont signalés avant. Les poses
+  brutes, les travaux finalisés et l'historique des choix ne sont jamais touchés.
+- **Nouveau projet** avec un nom de cible déjà utilisé : l'appli demande de **reprendre** le projet (les nouvelles
+  nuits s'ajoutent) ou de **repartir de zéro** (l'ancien dossier de travail est supprimé). Pour garder les deux,
+  choisir un autre nom de cible.
+
 ## Imprimer sur un support de taille fixe (plaque UV…)
 
 Dans « Mes travaux », bouton **Imprimer…** sur chaque travail :
