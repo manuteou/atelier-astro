@@ -23,6 +23,7 @@ export async function init() {
   $("#btnPresets").onclick = dlgPresets;
   $("#btnNotes").onclick = dlgNotes;
   $("#btnFolder").onclick = () => S.project && api("POST", `/api/projects/${S.project}/open`).catch(e => toast(e.message, true));
+  $("#btnAbandon").onclick = () => S.project ? dlgAbandon(S.project) : toast("aucun projet ouvert", true);
   $("#btnConsole").onclick = () => toggleConsole();
   $("#jobCancel").onclick = cancelJob;
   $("#dlgClose").onclick = closeDlg;
@@ -68,6 +69,7 @@ export async function openProject(name, keepStep = false) {
   if (!name) return;
   S.project = name;
   localStorage.setItem("atelier.project", name);
+  $("#btnAbandon")?.classList.remove("hidden");
   S.data = await api("GET", `/api/projects/${encodeURIComponent(name)}`);
   S.bust = Date.now();
   $("#welcome")?.remove();
@@ -96,4 +98,36 @@ export function renderSteps() {
       onclick: () => { S.sid = s.id; S.applied = null; renderSteps(); renderMain(); },
     }, h("span", { class: "st " + st }), h("span", { class: "sid" }, s.id), h("span", {}, s.title)));
   }
+}
+
+// ------------------------------------------------------------------ abandonner un projet
+/** Annule les traitements du projet et supprime son dossier de travail, après confirmation. */
+export async function dlgAbandon(name) {
+  let r;
+  try { r = await api("GET", `/api/projects/${encodeURIComponent(name)}/abandon`); } catch (e) { toast(e.message, true); return; }
+  const ok = h("input", { type: "checkbox" });
+  const etat = h("div", { class: "small muted", style: "margin-top:8px" });
+  const go = h("button", { class: "danger", disabled: true, onclick: async () => {
+    go.disabled = true;
+    etat.textContent = r.traitements.length ? "Arrêt des traitements puis suppression…" : "Suppression…";
+    try {
+      await api("POST", `/api/projects/${encodeURIComponent(name)}/supprimer`, { confirmer: name });
+      try { localStorage.removeItem("atelier.project"); } catch { }
+      closeDlg();
+      toast(`Projet ${r.cible} supprimé`);
+      setTimeout(() => location.reload(), 600);
+    } catch (e) { etat.textContent = "Échec : " + e.message; go.disabled = false; }
+  } }, "Supprimer définitivement");
+  ok.onchange = () => { go.disabled = !ok.checked; };
+  openDlg(`Abandonner ${r.cible}`, h("div", {},
+    h("p", {}, "Le dossier de travail ", h("code", {}, r.dossier), ` sera supprimé définitivement : ${r.fichiers} fichiers, ${fmtSize(r.octets)}, ${r.etapes_faites} étape(s) faite(s).`),
+    r.traitements.length ? h("div", { class: "banner warn" }, "Traitement en cours arrêté d'abord : " + r.traitements.join(", ")) : null,
+    r.exports.length || r.fiches.length ? h("div", { class: "banner warn", style: "margin:8px 0" },
+      "Pas encore finalisés, ils seront perdus : " + [...r.exports, ...r.fiches].join(", ")
+      + ". Pour les garder, fais d'abord « Finaliser le travail » ou copie-les.") : null,
+    h("div", { class: "banner info", style: "margin:8px 0" }, "Ne sont pas touchés : tes poses brutes",
+      r.sessions.length ? ` (${r.sessions.join(", ")})` : "", ", tes travaux finalisés (Mes travaux) et l'historique de tes choix. Tu pourras recréer le projet à partir des mêmes sessions."),
+    h("label", {}, ok, " je veux supprimer ce projet"),
+    h("div", { class: "actions" }, go, h("div", { class: "spacer" }), h("button", { class: "ghost", onclick: closeDlg }, "Annuler")),
+    etat));
 }

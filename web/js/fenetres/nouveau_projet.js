@@ -3,6 +3,29 @@ import { $, h, LETTERS, STATUS, S, api, toast, fileUrl, toggleConsole, stepById,
 import { loadProjects } from "../projet.js";
 import { waitJob } from "../travaux.js";
 
+/** Un projet porte déjà ce nom de cible : le reprendre (ajouter des nuits) ou repartir de zéro (l'ancien dossier de
+ * travail est supprimé). Appelle creer(choix) ; rien n'est fait si l'utilisateur change d'avis. */
+export async function avecChoixExistant(target, creer) {
+  let e = null;
+  try { e = (await api("GET", `/api/projets/existant?target=${encodeURIComponent(target || "")}`)).existant; } catch { }
+  if (!e) return creer(undefined);
+  const ok = h("input", { type: "checkbox" });
+  const btnZero = h("button", { class: "danger", disabled: true, onclick: () => creer("repartir") },
+    "Repartir de zéro");
+  ok.onchange = () => { btnZero.disabled = !ok.checked; };
+  openDlg("Ce projet existe déjà", h("div", {},
+    h("p", {}, h("b", {}, e.cible), ` a déjà un projet (${e.name}, créé le ${e.cree || "?"}) : ${e.etapes_faites} étape(s) faite(s)`,
+      e.sessions.length ? `, sessions : ${e.sessions.join(", ")}.` : "."),
+    h("div", { class: "banner info", style: "margin:10px 0" },
+      h("b", {}, "Reprendre"), " : on garde le travail fait ; les nouvelles nuits s'ajoutent et les étapes concernées sont à refaire."),
+    h("div", { class: "banner warn", style: "margin:10px 0" },
+      h("b", {}, "Repartir de zéro"), " : l'ancien dossier de travail est supprimé définitivement (empilement, essais, exports non finalisés). Tes poses brutes, tes travaux finalisés et l'historique de tes choix ne sont pas touchés.",
+      h("div", { style: "margin-top:6px" }, h("label", {}, ok, " je veux supprimer l'ancien projet"))),
+    h("p", { class: "muted small" }, "Pour garder les deux, ferme cette fenêtre et choisis un autre nom de cible (ex. « NGC 7000 nuit 2 »)."),
+    h("div", { class: "actions" }, h("button", { onclick: () => creer("reprendre") }, "Reprendre ce projet"), btnZero,
+      h("div", { class: "spacer" }), h("button", { class: "ghost", onclick: closeDlg }, "Annuler"))));
+}
+
 export async function dlgNewProject(tab = "import") {
   const target = h("input", { type: "text", placeholder: "ex. NGC 7000" });
   const type = h("select", {}, h("option", { value: "nebuleuse" }, "Nébuleuse"), h("option", { value: "galaxie" }, "Galaxie"));
@@ -53,13 +76,13 @@ export async function dlgNewProject(tab = "import") {
         a.date ? ` · ${a.date.slice(0, 10)}` : "", a.bias ? ` · piédestal ${a.bias} (retiré à l'import)` : "",
         a.plate_solve ? " · astrométrie présente" : ""),
         h("div", { class: "muted small" }, "L'image est copiée dans le projet (l'original n'est pas touché). L'inventaire, l'alignement et l'empilement sont sautés : le traitement reprend à la mesure du stack (S4, facultative) puis au cadrage (P0)."),
-        h("div", { class: "actions" }, h("button", { onclick: async () => {
+        h("div", { class: "actions" }, h("button", { onclick: () => avecChoixExistant(target.value || a.object, async (existant) => {
           try {
-            const r = await api("POST", "/api/projects/depuis_stack", { path: path.value, target: target.value, type: type.value });
+            const r = await api("POST", "/api/projects/depuis_stack", { path: path.value, target: target.value, type: type.value, existant });
             closeDlg(); S.edit = {}; await loadProjects(r.name);
             toast("Projet créé à partir de l'image empilée" + (r.remarques.length ? " : " + r.remarques.join(", ") : ""));
           } catch (e) { toast(e.message, true); }
-        } }, "Créer le projet")));
+        }) }, "Créer le projet")));
     } }, "Analyser");
     body.append(h("p", { class: "muted" }, "Pour repartir directement sur le traitement sans réempiler : un stack du Seestar (Stacked_…fit), d'un autre logiciel (Siril, DSS…) ou d'un ancien projet."),
       h("div", { class: "field" }, h("label", {}, "Image empilée (FITS)"), h("div", { class: "row", style: "display:flex;gap:8px" }, path, go)),
@@ -79,12 +102,15 @@ export async function dlgNewProject(tab = "import") {
     body.append(common,
       h("div", { class: "field" }, h("label", {}, "Sessions (un dossier = un appareil + un filtre ; plusieurs appareils possibles)"), list),
       h("div", { class: "actions" }, h("button", {
-        onclick: async () => {
+        onclick: () => {
           const sessions = boxes.filter(b => b.cb.checked).map(b => b.s.path);
-          try {
-            const r = await api("POST", "/api/projects", { target: target.value, type: type.value, device: device.value, sessions });
-            closeDlg(); S.edit = {}; await loadProjects(r.name);
-          } catch (e) { toast(e.message, true); }
+          if (!target.value.trim() || !sessions.length) { toast("cible et au moins une session sont nécessaires", true); return; }
+          avecChoixExistant(target.value, async (existant) => {
+            try {
+              const r = await api("POST", "/api/projects", { target: target.value, type: type.value, device: device.value, sessions, existant });
+              closeDlg(); S.edit = {}; await loadProjects(r.name);
+            } catch (e) { toast(e.message, true); }
+          });
         }
       }, "Créer le projet")));
   }
@@ -110,14 +136,14 @@ function afficherAnalyse(res, scan, target, type, mode) {
   res.append(h("div", { class: "hint muted", style: "margin-top:6px" }, "Dossiers créés dans " + (S.cfg?.config.astro_root || "") + " : " + boxes.filter(b => b.cb.checked).map(b => b.g.folder).join(", ")));
   res.append(h("div", { class: "field", style: "margin-top:10px" }, h("label", {}, "Rangement"), mode));
   res.append(h("div", { class: "actions" }, h("button", {
-    onclick: async () => {
+    onclick: () => avecChoixExistant(target.value, async (existant) => {
       const ids = boxes.filter(b => b.cb.checked).map(b => b.g.id);
       try {
-        const r = await api("POST", "/api/import/apply", { token: scan.token, ids, mode: mode.value, target: target.value, type: type.value, device: "" });
+        const r = await api("POST", "/api/import/apply", { token: scan.token, ids, mode: mode.value, target: target.value, type: type.value, device: "", existant });
         closeDlg();
         const j = await waitJob(r.job);
         if (j.status === "terminé") { S.edit = {}; await loadProjects(j.result.name); toast("Poses rangées, projet prêt"); }
       } catch (e) { toast(e.message, true); }
-    }
+    })
   }, "Ranger et créer le projet")));
 }

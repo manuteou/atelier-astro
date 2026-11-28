@@ -70,9 +70,12 @@ try:
     one = Path(ses[0]["path"]) / "lights"
     f = next(one.iterdir())
     print("  liens physiques :", os.stat(f).st_nlink > 1)
-    # deuxième import identique : rien n'est dupliqué
+    # deuxième import identique : il faut dire si on reprend le projet existant ; rien n'est dupliqué
     r = c.post("/api/import/apply", json={"token": scan["token"], "ids": [scan["groups"][0]["id"]], "mode": "lien",
                                           "target": "NGC 7000", "type": "nebuleuse"})
+    assert r.status_code == 400 and "existe déjà" in r.json()["detail"], r.json()
+    r = c.post("/api/import/apply", json={"token": scan["token"], "ids": [scan["groups"][0]["id"]], "mode": "lien",
+                                          "target": "NGC 7000", "type": "nebuleuse", "existant": "reprendre"})
     while c.get(f"/api/jobs/{r.json()['job']}").json()["status"] not in ("terminé", "échec"):
         time.sleep(0.2)
     assert len(list(one.iterdir())) == ses[0]["count"]

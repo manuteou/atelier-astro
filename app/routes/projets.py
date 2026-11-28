@@ -48,11 +48,16 @@ def import_apply(data: dict = Body(...)):
     if jobs.busy(cfg["astro_root"]):
         raise ValueError("un traitement est déjà en cours dans ce dossier : attendre qu'il se termine")
     mode = data.get("mode", "lien")
+    choix = _choix_existant(cfg, data)
 
     def work(job):
         job.write(f"Rangement de {sum(g['count'] for g in groups)} poses en {len(groups)} sessions ({mode})")
         paths = organize.apply(groups, cfg["astro_root"], mode, job.write)
         ses = [inventory.describe(Path(x)) for x in paths]
+        if choix == "repartir":
+            from .. import abandon
+            job.write("Ancien projet de même nom supprimé (repartir de zéro)")
+            abandon.repartir(cfg["astro_root"], data["target"])
         p = Project.create(cfg["astro_root"], data["target"].strip(), data.get("type", "nebuleuse"),
                            data.get("device") or "", ses)
         job.write(f"Projet créé : {p.state['name']}")
@@ -76,6 +81,9 @@ def create_project(data: dict = Body(...)):
     mixed = [f"{s['name']} : {s['mixed']}" for s in ses if s.get("mixed")]
     if mixed:
         raise ValueError(" ; ".join(mixed))
+    if _choix_existant(cfg, data) == "repartir":
+        from .. import abandon
+        abandon.repartir(cfg["astro_root"], data["target"])
     p = Project.create(cfg["astro_root"], data["target"].strip(), data.get("type", "nebuleuse"),
                        data.get("device") or "", ses)
     return {"name": p.state["name"]}
@@ -90,8 +98,43 @@ def stack_analyse(data: dict = Body(...)):
 @router.post("/api/projects/depuis_stack")
 def stack_projet(data: dict = Body(...)):
     from .. import depuis_stack
+    cfg = config.load()
+    if _choix_existant(cfg, data) == "repartir":
+        from .. import abandon
+        abandon.repartir(cfg["astro_root"], data.get("target") or depuis_stack.analyser(data.get("path"))["object"])
     p, info, rem = depuis_stack.creer(config.load()["astro_root"], data.get("path"), data.get("target"), data.get("type"))
     return {"name": p.state["name"], "remarques": rem}
+
+
+def _choix_existant(cfg, data):
+    """Un projet porte déjà ce nom de cible : l'utilisateur doit dire s'il le reprend ou repart de zéro."""
+    from .. import abandon
+    choix = data.get("existant")
+    if choix not in ("reprendre", "repartir") and abandon.existant(cfg["astro_root"], data.get("target")):
+        raise ValueError("un projet existe déjà pour cette cible : choisis de le reprendre ou de repartir de zéro")
+    return choix
+
+
+@router.get("/api/projets/existant")
+def projet_existant(target: str = ""):
+    """Avant de créer : y a-t-il déjà un projet pour ce nom de cible ?"""
+    from .. import abandon
+    return {"existant": abandon.existant(config.load()["astro_root"], target)}
+
+
+@router.get("/api/projects/{name}/abandon")
+def abandon_resume(name: str):
+    from .. import abandon
+    return abandon.resume(proj(name))
+
+
+@router.post("/api/projects/{name}/supprimer")
+def abandon_supprimer(name: str, data: dict = Body(...)):
+    """Suppression définitive du dossier de travail ; le nom du projet doit être renvoyé tel quel (confirmation)."""
+    from .. import abandon
+    if data.get("confirmer") != name:
+        raise ValueError("confirmation manquante")
+    return abandon.supprimer(proj(name))
 
 
 @router.get("/api/projects/{name}")

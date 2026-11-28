@@ -38,7 +38,7 @@ def defaults_for(dev, sample=None):
     if not d:
         inst = str(sample.get("instrument") or "").strip()
         f = _num(sample.get("focal"))
-        d = {"nom": (inst or dev) + (f" @ {f:.0f} mm" if f else ""), "focale": f, "ouverture": None,
+        d = {"nom": (inst or dev or "appareil inconnu") + (f" @ {f:.0f} mm" if f else ""), "focale": f, "ouverture": None,
              "pixel": _num(sample.get("pixel")), "capteur_spcc": "", "filtre_spcc": "UV/IR Block", "correction": "aucune"}
     return d
 

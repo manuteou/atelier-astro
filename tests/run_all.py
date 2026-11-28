@@ -14,7 +14,8 @@ SUITE = [("import en vrac", ["test_import.py"]), ("annulation et progression", [
          ("qualité du ciel mesurée", ["test_ciel.py"]), ("exploration des travaux terminés", ["test_galerie.py"]),
          ("halos des étoiles brillantes", ["test_halos.py"]), ("ciel des prochaines nuits", ["test_meteo.py"]),
          ("historique des choix (exemples pour Ollama)", ["test_historique.py"]),
-         ("impression sur plaque (découpe au format)", ["test_impression.py"])]
+         ("impression sur plaque (découpe au format)", ["test_impression.py"]),
+         ("abandon d'un projet, reprendre ou repartir de zéro", ["test_abandon.py"])]
 SUITE += [("bout en bout " + " ".join(a), ["test_e2e.py"] + a) for a in (E2E[:1] if "--rapide" in sys.argv else E2E)]
 if "--rapide" not in sys.argv:
     SUITE += [("bout en bout B nebuleuse, Siril qui plante", ["test_e2e.py", "B", "nebuleuse"], {"MOCK_CRASH_WEIGHT": "1"}),
