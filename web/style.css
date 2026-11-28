@@ -328,3 +328,17 @@ button.danger:disabled { opacity: .45; }
 .ciel-obs span { font-size: 11.5px; font-weight: 400; }
 .ciel-creneaux { min-height: 18px; white-space: nowrap; font-size: 11.5px; }
 .ciel-barres i.ok { box-shadow: 0 -2px 0 #3ccf8e inset; }
+
+/* impression sur un support de taille fixe (Mes travaux → Imprimer) */
+.impr-gauche { min-width: 0; }
+.impr-reglages select { width: 100%; min-width: 0; }
+.impr-reglages input[type=range] { width: 100%; }
+.impr-reglages { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-bottom: 10px; }
+.impr-scene { position: relative; display: inline-block; max-width: 100%; user-select: none; touch-action: none; line-height: 0; }
+.impr { display: grid; grid-template-columns: minmax(340px, 460px) auto; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .impr { grid-template-columns: 1fr; } }
+.impr-scene img { max-width: 100%; max-height: 70vh; display: block; }
+#dlg:has(.impr) .dialog { width: min(1200px, 96vw); max-width: min(1200px, 96vw); }
+.impr-cadre { position: absolute; border: 2px solid #ffd24a; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; box-sizing: border-box; }
+.impr-bord { position: absolute; border: 1px dashed rgba(255, 255, 255, .8); pointer-events: none; }
+.impr-scene { overflow: hidden; }

@@ -100,6 +100,7 @@ function detail(c) {
         h("div", { class: "spacer" }),
         ...t.fiches.map(p => h("button", { class: "small", onclick: () => basculerPdf(pdfBox, p) }, `Fiche PDF${t.fiches.length > 1 ? " · " + p.nom : ""}`)),
         t.notes ? h("button", { class: "ghost small", onclick: () => basculerNotes(notesBox, t.notes) }, "Notes") : null,
+        h("button", { class: "ghost small", title: "Découper l'image au format d'un support (plaque UV…) en pleine résolution", onclick: () => dlgImpression(t, c) }, "Imprimer…"),
         h("button", { class: "ghost small", onclick: () => api("POST", "/api/galerie/ouvrir", { id: t.id }).catch(e => toast(e.message, true)) }, "Dossier")),
       infos.length ? h("div", { class: "muted small ex-infos" }, infos.join(" · ")) : null,
       h("div", { class: "ex-images" }, t.images.map((im, i) =>
@@ -201,4 +202,137 @@ async function dlgSite() {
       h("div", { class: "spacer" }),
       h("button", { class: "ghost", onclick: closeDlg }, "Fermer")),
     etat));
+}
+
+// ------------------------------------------------------------------ impression sur un support de taille fixe
+const fr = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+const cm = (mm) => fr(mm / 10);
+
+async function dlgImpression(t, c) {
+  let inf;
+  try { inf = await api("GET", `/api/galerie/impression/${enc(t.id)}`); } catch (e) { toast(e.message, true); return; }
+  if (!inf.sources.length) { toast("aucune image imprimable dans ce travail (TIFF ou JPEG HD)", true); return; }
+  const st = { src: inf.sources[0], cx: 0.5, cy: 0.5, taille: 1, orientation: "auto", fond_perdu: 0, sortie: "natif",
+               fmt: { ...inf.formats[0] }, image_mm: null };
+  const selSrc = h("select", { onchange: () => { st.src = inf.sources[+selSrc.value]; st.cx = st.cy = 0.5; img.src = apercu(); maj(); } },
+    inf.sources.map((s, i) => h("option", { value: i }, s.libelle)));
+  const selFmt = h("select", { onchange: () => {
+      const v = selFmt.value;
+      autre.classList.toggle("hidden", v !== "autre");
+      if (v !== "autre") { st.fmt = { ...inf.formats[+v] }; lmm.value = st.fmt.largeur_mm; hmm.value = st.fmt.hauteur_mm; }
+      maj(); } },
+    inf.formats.map((f, i) => h("option", { value: i }, f.nom)),
+    h("option", { value: "autre" }, "Autre format…"));
+  const lmm = h("input", { type: "number", min: 20, max: 3000, step: 1, value: st.fmt.largeur_mm, style: "width:80px", oninput: () => { st.fmt.largeur_mm = +lmm.value; st.fmt.nom = ""; maj(); } });
+  const hmm = h("input", { type: "number", min: 20, max: 3000, step: 1, value: st.fmt.hauteur_mm, style: "width:80px", oninput: () => { st.fmt.hauteur_mm = +hmm.value; st.fmt.nom = ""; maj(); } });
+  const retenir = h("input", { type: "checkbox" });
+  const autre = h("div", { class: "small hidden", style: "margin-top:6px" }, lmm, " × ", hmm, " mm ",
+    h("label", { style: "margin-left:10px" }, retenir, " retenir ce format"));
+  // taille imprimée : toute la plaque, une taille enregistrée ou une taille saisie (centrée sur la plaque)
+  const ilmm = h("input", { type: "number", min: 1, max: 300, step: 0.5, value: 30, style: "width:80px", oninput: () => { st.image_mm = [+ilmm.value * 10, +ihmm.value * 10]; maj(); } });
+  const ihmm = h("input", { type: "number", min: 1, max: 300, step: 0.5, value: 20, style: "width:80px", oninput: () => { st.image_mm = [+ilmm.value * 10, +ihmm.value * 10]; maj(); } });
+  const retenirTaille = h("input", { type: "checkbox" });
+  const autreTaille = h("div", { class: "small hidden", style: "margin-top:6px" }, ilmm, " × ", ihmm, " cm ",
+    h("label", { style: "margin-left:10px" }, retenirTaille, " retenir cette taille"));
+  const selTaille = h("select", { onchange: () => {
+      const v = selTaille.value;
+      autreTaille.classList.toggle("hidden", v !== "autre");
+      st.image_mm = v === "plaque" ? null : v === "autre" ? [+ilmm.value * 10, +ihmm.value * 10]
+        : [inf.tailles[+v].largeur_mm, inf.tailles[+v].hauteur_mm];
+      maj(); } },
+    h("option", { value: "plaque" }, "toute la plaque (sélection libre du cadre)"),
+    inf.tailles.map((t, i) => h("option", { value: i }, t.nom)),
+    h("option", { value: "autre" }, "autre taille…"));
+  const selOr = h("select", { onchange: () => { st.orientation = selOr.value; maj(); } },
+    h("option", { value: "auto" }, "sens : le meilleur pour l'image"), h("option", { value: "portrait" }, "portrait"), h("option", { value: "paysage" }, "paysage"));
+  const taille = h("input", { type: "range", min: 20, max: 100, value: 100, oninput: () => { st.taille = taille.value / 100; maj(); } });
+  const fp = h("input", { type: "number", min: 0, max: 20, step: 0.5, value: 0, style: "width:60px", oninput: () => { st.fond_perdu = +fp.value || 0; maj(); } });
+  const selSortie = h("select", { onchange: () => { st.sortie = selSortie.value; maj(); } },
+    h("option", { value: "natif" }, "pleine résolution (aucun rééchantillonnage)"),
+    h("option", { value: "300" }, "agrandi à 300 ppp (Lanczos)"), h("option", { value: "360" }, "agrandi à 360 ppp (Lanczos)"));
+  const apercu = () => `/galerie/apercu_impression/${enc(st.src.chemin)}`;
+  const img = h("img", { src: apercu(), alt: "", draggable: false });
+  const bord = h("div", { class: "impr-bord" });
+  const cadreEl = h("div", { class: "impr-cadre", title: "Glisse pour placer le cadre ; molette pour sa taille" }, bord);
+  const scene = h("div", { class: "impr-scene" }, img, cadreEl);
+  const info = h("div", { class: "small", style: "margin-top:8px;min-height:3em" });
+  const etat = h("div", { class: "small muted", style: "white-space:pre-wrap" });
+  let dernier = null, n = 0;
+  const dessiner = (r) => {
+    const W = st.src.largeur, H = st.src.hauteur, [x, y, w, hh] = r.rect;
+    Object.assign(cadreEl.style, { left: `${100 * x / W}%`, top: `${100 * y / H}%`, width: `${100 * w / W}%`, height: `${100 * hh / H}%` });
+    const [tl, th] = r.imprime_mm, b = r.fond_perdu;
+    Object.assign(bord.style, { left: `${100 * b / tl}%`, right: `${100 * b / tl}%`, top: `${100 * b / th}%`, bottom: `${100 * b / th}%` });
+    bord.style.display = b > 0 ? "block" : "none";
+  };
+  const maj = async () => {
+    const k = ++n;
+    try {
+      const r = await api("POST", "/api/galerie/impression/calcul", corps());
+      if (k !== n) return;
+      dernier = r;
+      st.cx = (r.rect[0] + r.rect[2] / 2) / st.src.largeur; st.cy = (r.rect[1] + r.rect[3] / 2) / st.src.hauteur;
+      dessiner(r);
+      const [gl, gh] = r.image_mm;
+      info.replaceChildren(...[
+        h("div", {}, h("b", {}, `${r.orientation} · image ${cm(gl)} × ${cm(gh)} cm`), r.fond_perdu ? ` + ${fr(r.fond_perdu)} mm de fond perdu par côté` : "",
+          ` · découpe ${r.rect[2]} × ${r.rect[3]} px (${r.garde_pct} % de l'image)`),
+        r.partiel ? h("div", {}, `Sur la plaque ${cm(r.support_mm[0])} × ${cm(r.support_mm[1])} cm posée en ${r.orientation} : centrée, ${fr(r.marges_mm[0])} mm de marge à gauche et à droite, ${fr(r.marges_mm[1])} mm en haut et en bas.`) : null,
+        h("div", {}, `Résolution réelle : ${fr(r.ppp_natif)} ppp — ${r.verdict}`),
+        h("div", { class: "muted" }, r.agrandi ? `Fichier agrandi à ${fr(r.ppp)} ppp (${r.pixels[0]} × ${r.pixels[1]} px) : plus doux, sans détail ajouté.`
+          : `Fichier : ${r.pixels[0]} × ${r.pixels[1]} px à ${fr(r.ppp)} ppp, imprimé exactement à ${cm(r.imprime_mm[0])} × ${cm(r.imprime_mm[1])} cm.`)].filter(Boolean));
+    } catch (e) { if (k === n) info.textContent = e.message; }
+  };
+  const corps = () => ({ travail: t.id, chemin: st.src.chemin, nom: st.fmt.nom, largeur_mm: st.fmt.largeur_mm, hauteur_mm: st.fmt.hauteur_mm,
+    image_mm: st.image_mm, orientation: st.orientation, cx: st.cx, cy: st.cy, taille: st.taille, fond_perdu: st.fond_perdu, sortie: st.sortie });
+  // déplacement du cadre à la souris (ou au doigt)
+  cadreEl.addEventListener("pointerdown", (e) => {
+    if (!dernier) return;
+    e.preventDefault();
+    cadreEl.setPointerCapture(e.pointerId);
+    const R = scene.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, cx0 = st.cx, cy0 = st.cy;
+    const W = st.src.largeur, H = st.src.hauteur, [, , w, hh] = dernier.rect;
+    const bouge = (ev) => {
+      st.cx = Math.min(1 - w / W / 2, Math.max(w / W / 2, cx0 + (ev.clientX - x0) / R.width));
+      st.cy = Math.min(1 - hh / H / 2, Math.max(hh / H / 2, cy0 + (ev.clientY - y0) / R.height));
+      dessiner({ ...dernier, rect: [Math.round(st.cx * W - w / 2), Math.round(st.cy * H - hh / 2), w, hh] });
+    };
+    const fin = () => { cadreEl.removeEventListener("pointermove", bouge); cadreEl.removeEventListener("pointerup", fin); maj(); };
+    cadreEl.addEventListener("pointermove", bouge);
+    cadreEl.addEventListener("pointerup", fin);
+  });
+  scene.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    taille.value = Math.min(100, Math.max(20, +taille.value + (e.deltaY < 0 ? -3 : 3)));
+    st.taille = taille.value / 100; maj();
+  }, { passive: false });
+  const go = async () => {
+    etat.textContent = "Découpe et écriture des fichiers…";
+    try {
+      const r = await api("POST", "/api/galerie/impression", { ...corps(), retenir: selFmt.value === "autre" && retenir.checked,
+        retenir_taille: selTaille.value === "autre" && retenirTaille.checked });
+      const j = await waitJob(r.job);
+      if (j.status !== "terminé") { etat.textContent = "Échec : " + (j.error || "voir le journal"); return; }
+      const x = j.result;
+      etat.textContent = `Écrit dans ${x.dossier} :\n${x.fichiers.map(f => "  " + f.split("/").pop()).join("\n")}\n`
+        + `Dans le logiciel de l'imprimante, règle la taille à ${cm(x.imprime_mm[0])} × ${cm(x.imprime_mm[1])} cm (le fichier l'indique déjà)`
+        + (x.partiel ? `, centrée sur la plaque (marges ${fr(x.marges_mm[0])} mm et ${fr(x.marges_mm[1])} mm)` : "") + `. TIFF 16 bits si le logiciel l'accepte, sinon le JPEG.`;
+    } catch (e) { etat.textContent = "Échec : " + e.message; }
+  };
+  openDlg(`Imprimer — ${c.cible}${t.lieu ? " · " + t.lieu : ""}`, h("div", { class: "impr" }, h("div", { class: "impr-gauche" },
+    h("div", { class: "impr-reglages" },
+      h("label", { class: "small" }, "Image"), selSrc,
+      h("label", { class: "small" }, "Support"), h("div", {}, selFmt, autre),
+      h("label", { class: "small" }, "Taille imprimée"), h("div", {}, selTaille, autreTaille),
+      h("label", { class: "small" }, "Sens"), selOr,
+      h("label", { class: "small" }, "Taille du cadre"), taille,
+      h("label", { class: "small" }, "Fond perdu (mm par côté)"), h("div", {}, fp, h("span", { class: "small muted" }, " image en plus au-delà du bord de la plaque, si elle est posée un peu de travers")),
+      h("label", { class: "small" }, "Fichier"), selSortie),
+    info,
+    h("div", { style: "display:flex;gap:8px;margin-top:10px" },
+      h("button", { onclick: go }, "Créer le fichier d'impression"), h("div", { class: "spacer" }),
+      h("button", { class: "ghost", onclick: closeDlg }, "Fermer")),
+    etat), h("div", { class: "impr-droite" }, scene,
+      h("div", { class: "small muted" }, "Glisse le cadre pour le placer ; molette (ou « Taille du cadre ») pour l'agrandir ou le réduire."))));
+  maj();
 }

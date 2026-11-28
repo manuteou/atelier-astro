@@ -202,6 +202,21 @@ DBXtract (absent de l'appli), étoile marquante (absente).
   dans un champ ne peut donc pas le détourner. Ses réponses sont contrôlées (réglages connus, affichés, dans leurs
   bornes) ; rien n'est lancé, la page dit ce qui a changé.
 
+## Imprimer sur un support de taille fixe (plaque UV…)
+
+Dans « Mes travaux », bouton **Imprimer…** sur chaque travail :
+- **Support** : la plaque UV de 35,5 × 28 cm par défaut, ou un autre format (retenu si on le demande). Le support se
+  pose dans les deux sens : l'appli choisit le sens qui garde le plus de pixels (réglable : portrait, paysage).
+- **Taille imprimée** : toute la plaque (cadre libre), une taille enregistrée (30 × 20, 28 × 28, 20 × 20 cm) ou une
+  taille saisie. L'image est alors centrée sur la plaque ; l'appli donne les marges.
+- **Cadre** aux proportions exactes, glissé à la souris, taille à la molette. La résolution réelle (ppp) est
+  affichée avec un avis : un stack de Seestar (1080 × 1920) donne environ 100 ppp sur toute la plaque, beau à un
+  mètre ; une image plus petite sur la plaque monte en résolution.
+- **Fichier** : pleine résolution (découpe pixel pour pixel du TIFF 16 bits, aucun rééchantillonnage, ppp inscrits
+  pour la taille exacte) ou agrandi à 300 / 360 ppp (Lanczos : plus doux, aucun détail ajouté). Fond perdu en option.
+- Sortie : TIFF 16 bits et JPEG qualité maximale dans le sous-dossier `impression` du travail ; rien d'autre n'est
+  modifié, et un nouveau fichier ne remplace jamais le précédent.
+
 ## Historique des choix : Ollama suit ton goût
 
 - À chaque validation d'une étape où l'avis sert, l'appli note dans `atelier_choix.jsonl` (dossier des sessions) le

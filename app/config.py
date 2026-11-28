@@ -18,6 +18,9 @@ DEFAULTS = {
     # Dossier des travaux terminés (exploration, et destination de « Finaliser le travail ») ; vide :
     # <racine>\FINAUX TRAITES s'il existe, sinon la racine
     "dossier_finaux": "",
+    # supports d'impression proposés dans « Mes travaux » → Imprimer (mm, dans n'importe quel sens)
+    "formats_impression": [{"nom": "Plaque UV 35,5 × 28 cm", "largeur_mm": 355, "hauteur_mm": 280}],
+    # tailles d'image plus petites que le support (absent = quelques tailles proposées par défaut)
     # Site web de « Mes travaux » : dossier fabriqué (vide : <racine>\site_galerie), dépôt git où le publier
     # (GitHub Pages), titre affiché
     "site_dossier": "", "site_depot": "", "site_titre": "",
