@@ -1,5 +1,5 @@
-"""« Finaliser le travail » : copie le PDF et les images finales dans un dossier « <nom> - <lieu> - <date> »,
-puis supprime le dossier de travail du projet et les poses calibrées intermédiaires des sessions.
+"""« Finaliser le travail » : copie le PDF et les images finales dans le dossier de l'objet, sous-dossier du travail
+(« NGC 6960/2026-09-16 au 2026-09-21 - Buc », puis « … - v2 » pour un nouveau traitement des mêmes nuits), puis supprime le dossier de travail du projet et les poses calibrées intermédiaires des sessions.
 Les poses d'origine (lights, darks, flats, offsets) ne sont jamais touchées. Rien ne se fait sans clic explicite."""
 import os
 import re
@@ -27,8 +27,19 @@ def _clean_name(s):
     return s[:120] or "Observation"
 
 
+def _travaux_existants(obj):
+    """Travaux déjà rangés dans le dossier d'un objet : [(dossier, lieu, date, version)]."""
+    from .galerie import decouper_travail
+    if not obj or not obj.is_dir():
+        return []
+    return [(d, *decouper_travail(d.name)) for d in sorted(obj.iterdir()) if d.is_dir() and not d.name.startswith(".")]
+
+
 def default_name(p):
+    """« Objet - Lieu - date ». Le lieu d'un travail déjà rangé pour les mêmes nuits est repris : mêmes poses, même
+    lieu, même si le géocodage d'internet répond autrement d'une fois sur l'autre (Buc / Le Chesnay-Rocquencourt)."""
     from .fiche_auto import technical_name
+    from .galerie import dossier_objet, racine
     from .organize import _night
     fiche = p.state.get("fiche") or {}
     nom = (fiche.get("nom_technique") or technical_name(p) or p.state.get("target") or "").strip()
@@ -36,7 +47,27 @@ def default_name(p):
     lieu = lieu.split(",")[0].strip()                     # « Ville, Région » -> « Ville »
     nuits = sorted({_night(s.get("date")) for s in p.state.get("sessions", []) if s.get("date")} - {"date-inconnue"})
     date = nuits[0] if len(nuits) == 1 else (f"{nuits[0]} au {nuits[-1]}" if nuits else "")
+    if nom and date:
+        for _, l, d, _v in _travaux_existants(dossier_objet(nom, racine())):
+            if d == date and l:
+                lieu = l
+                break
     return _clean_name(" - ".join(x for x in (nom, lieu, date) if x))
+
+
+def destination(name, root):
+    """« Objet - Lieu - date » -> (dossier de l'objet, sous-dossier du travail). Le dossier de l'objet existant est
+    repris quelle que soit son écriture (NGC6960, NGC 6960, C34) ; un nouveau traitement des mêmes nuits devient « v2 »,
+    « v3 »… : rien n'est jamais écrasé."""
+    from .galerie import decouper, dossier_objet, nom_travail
+    cible, lieu, date = decouper(_clean_name(name))
+    obj = dossier_objet(cible, root) or (root / _clean_name(cible))
+    deja = _travaux_existants(obj)
+    v = 1 + sum(1 for _, _l, d, _v in deja if d == date) if date else 1
+    noms = {d.name.lower() for d, *_ in deja}
+    while nom_travail(date, lieu, v).lower() in noms:
+        v += 1
+    return obj, obj / _clean_name(nom_travail(date, lieu, v))
 
 
 def file_prefix(p):
@@ -54,7 +85,7 @@ def plan(p, name=None):
     ex = p.state["facts"].get("exports") or {}
     if not ex:
         raise ValueError("rien à finaliser : valide d'abord l'export (P12)")
-    dest = root / _clean_name(name or default_name(p))
+    obj, dest = destination(name or default_name(p), root)
     keep = []
     for k, rel in ex.items():
         f = p.abs(rel)
@@ -80,9 +111,19 @@ def plan(p, name=None):
     warn = []
     if not pdf:
         warn.append("La fiche PDF n'a pas été générée (P13) : seules les images seront gardées.")
-    if dest.exists() and any(dest.iterdir()):
-        warn.append(f"Le dossier « {dest.name} » existe déjà : les fichiers y seront ajoutés (sans écraser).")
-    return {"dest": str(dest), "nom": dest.name, "garde": keep, "supprime": delete, "avertissements": warn,
+    deja = _travaux_existants(obj)
+    if deja:
+        warn.append(f"« {obj.name} » contient déjà {len(deja)} travail(aux) : celui-ci s'y ajoute dans « {dest.name} », "
+                    "les précédents sont gardés.")
+    from .galerie import _cle, est_dossier_objet
+    from .galerie import decouper
+    plats = [d.name for d in sorted(root.iterdir()) if d.is_dir() and not est_dossier_objet(d)
+             and decouper(d.name)[2] and _cle(decouper(d.name)[0]) == _cle(obj.name)] if root.is_dir() else []
+    if plats:
+        warn.append("Ancien rangement à plat pour cet objet : " + ", ".join(f"« {x} »" for x in plats)
+                    + ". « Ranger par objet » (dans Mes travaux) les mettra dans le même dossier.")
+    nom_saisi = name or default_name(p)
+    return {"dest": str(dest), "nom": nom_saisi, "objet": obj.name, "travail": dest.name, "garde": keep, "supprime": delete, "avertissements": warn,
             "taille_gardee": sum(k["size"] for k in keep), "taille_liberee": sum(d["size"] for d in delete)}
 
 
@@ -122,7 +163,7 @@ def run(job, p, name=None):
     with jobs.uninterruptible():
         _delete(job, pl, proj)
     job.write(f"Terminé : {pl['taille_liberee'] / 1e9:.2f} Go libérés. Les poses d'origine sont intactes.")
-    return {"dest": str(dest), "nom": dest.name, "fichiers": copied, "libere": pl["taille_liberee"]}
+    return {"dest": str(dest), "nom": f"{dest.parent.name}/{dest.name}", "fichiers": copied, "libere": pl["taille_liberee"]}
 
 
 def _delete(job, pl, proj):

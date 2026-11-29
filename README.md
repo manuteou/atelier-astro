@@ -340,9 +340,29 @@ cible (image colorisée, lieu, date, nombre de traitements, présence d'une fich
 puis pour chaque traitement ses images finales (colorisée, naturelle, stack brut, partage ; la dernière version
 d'abord), sa fiche PDF affichée dans la page, ses notes et un bouton qui ouvre le dossier. Visionneuse plein écran
 (flèches du clavier). Dossier exploré : « Dossier des travaux terminés » dans Réglages, sinon
-`<racine>\FINAUX TRAITES` s'il existe, sinon la racine. Seuls les dossiers rangés par l'appli (« Cible - Lieu -
-date ») sont affichés, pas les anciens `CIBLE_combined\keep` ; deux traitements de la même cible sont réunis.
-Lecture seule : rien n'est modifié, les vignettes sont gardées dans un cache à part.
+`<racine>\FINAUX TRAITES` s'il existe, sinon la racine. Seuls les dossiers rangés par l'appli sont affichés, pas les
+anciens `CIBLE_combined\keep` ; tous les traitements d'un même objet sont réunis sur sa carte, même sous un autre nom
+de catalogue (C34 = NGC 6960, Sh2-132 = SH2-132), le plus récent en couverture. Lecture seule, sauf « Ranger par
+objet » : les vignettes sont gardées dans un cache à part.
+
+### Rangement : un dossier par objet
+
+```
+FINAUX TRAITES\
+  NGC 6960\
+    2026-09-16 au 2026-09-21 - Buc\        ← premier traitement
+    2026-09-16 au 2026-09-21 - Buc - v2\   ← nouveau traitement des mêmes nuits
+    2027-08-10 - Buc\                      ← nouvelles nuits
+```
+
+« Finaliser le travail » range chaque nouveau travail dans le dossier de son objet (créé s'il n'existe pas), à côté
+des précédents : rien n'est écrasé. Pour les mêmes nuits, le lieu du premier travail est repris (le géocodage
+d'internet peut répondre « Buc » une fois et « Le Chesnay-Rocquencourt » la suivante pour le même jardin).
+« Ranger par objet… » (dans Mes travaux) passe les dossiers de l'ancien rangement à plat (« Cible - Lieu - date »)
+dans ce rangement : il montre d'abord la liste, puis déplace les dossiers tels quels (même disque : instantané) ; rien
+n'est copié, supprimé ni écrasé, les anciens `_combined\keep` ne sont pas touchés, et la liste des déplacements est
+gardée dans `_rangement_<date>.txt`. En ligne de commande : `python -m app.ranger` (aperçu) puis
+`python -m app.ranger --appliquer`.
 
 ### Publier « Mes travaux » sur le web
 
@@ -352,13 +372,15 @@ la fiche PDF. Jamais de FIT, de TIFF ni de NOTES. Dossier : `<racine>\site_galer
 « Fabriquer et voir en local » l'ouvre dans le navigateur ; « Publier sur GitHub » l'envoie sur un dépôt (branche
 main) que GitHub Pages sert gratuitement (`https://<compte>.github.io/<dépôt>/`) : le PC peut rester éteint, l'appli
 n'est jamais exposée. Préparer une fois : créer le dépôt vide sur GitHub, coller son adresse, publier, puis
-Settings → Pages → branche main, dossier racine. Les publications suivantes ne renvoient que ce qui a changé.
+Settings → Pages → branche main, dossier racine. Les publications suivantes ne renvoient que ce qui a changé ; si le
+dépôt a été modifié ailleurs (autre PC, page GitHub), la publication repart de la version en ligne au lieu d'être
+refusée.
 
 ## Finaliser le travail
 
 Sur les pages Export (P12) et Fiche (P13), « Finaliser le travail » ouvre un récapitulatif : nom du dossier final
-(nom technique - lieu - date de la nuit, modifiable ; rangé dans `FINAUX TRAITES` s'il existe, ou dans le dossier
-réglé), fichiers gardés (fiche PDF, finales colorisée et naturelle,
+(nom technique - lieu - date de la nuit, modifiable ; rangé dans le dossier de l'objet, à côté de ses travaux
+précédents, dans `FINAUX TRAITES` s'il existe ou dans le dossier réglé), fichiers gardés (fiche PDF, finales colorisée et naturelle,
 stack brut, JPEG de partage, TIFF, FIT final, NOTES.md), ce qui sera supprimé et la place libérée. Rien ne se fait
 sans cocher la confirmation. Les fichiers sont copiés et vérifiés **avant** toute suppression ; puis le dossier de
 travail du projet et les poses calibrées intermédiaires (`_calibrees`) sont supprimés. Les poses d'origine

@@ -94,7 +94,8 @@ def construire(dest=None, titre="", log=print):
             fa = t.get("faits") or {}
             infos = [x for x in (fa.get("appareil"), fa.get("integration") and f"intégration {fa['integration']}",
                                  fa.get("poses") and f"{fa['poses']} poses", fa.get("ciel") and f"ciel {fa['ciel']}") if x]
-            travaux.append({"lieu": t["lieu"], "date": t["date"] or t["modifie"], "infos": infos, "images": imgs,
+            travaux.append({"lieu": t["lieu"], "date": t["date"] or t["modifie"], "version": t.get("version") or 1,
+                            "infos": infos, "images": imgs,
                             "fiche": fiches[0] if fiches else None})
             log(f"site : {c['cible']} ({len(imgs)} image(s){', fiche' if fiches else ''})")
         if travaux:
@@ -150,6 +151,10 @@ def publier(depot, dest=None, titre="", log=print):
         _git(["remote", "add", "origin", depot], d, log)
     elif r.stdout.strip() != depot:
         _git(["remote", "set-url", "origin", depot], d, log)
+    # le site est refait en entier à chaque fois : on se pose sur la version en ligne (publiée d'un autre PC, ou
+    # modifiée sur GitHub) sans toucher aux fichiers fabriqués, pour que l'envoi ne soit jamais refusé
+    if _git(["fetch", "-q", "origin", "main"], d, log).returncode == 0:
+        _git(["reset", "-q", "--soft", "FETCH_HEAD"], d, log)
     _git(["add", "-A"], d, log)
     if _git(["diff", "--cached", "--quiet"], d, log).returncode != 0:
         _git(["-c", "user.name=Atelier astro", "-c", "user.email=atelier@localhost", "commit", "-q", "-m",
@@ -234,7 +239,7 @@ function grille() {
 }
 function page(c) {
   return `<a class="retour" href="#">← Toutes les cibles</a><h2>${esc(c.cible)}${c.nom ? `<span class="usuel">${esc(c.nom)}</span>` : ""}</h2>` + c.travaux.map((t, k) =>
-    `<section class="travail"><h3>${[t.lieu, t.date].filter(Boolean).map(esc).join(" — ")}</h3>
+    `<section class="travail"><h3>${[t.lieu, t.date].filter(Boolean).map(esc).join(" — ")}${t.version > 1 ? ` <span class="muted">· traitement ${t.version}</span>` : ""}${k === 0 && c.travaux.length > 1 ? ` <span class="muted">· le plus récent</span>` : ""}</h3>
      <div class="muted">${t.infos.map(esc).join(" · ")}</div>
      <div class="images">${t.images.map((im, i) => `<figure data-t="${k}" data-i="${i}"><img loading="lazy" src="${esc(im.vignette)}" alt="${esc(im.titre)}"><figcaption>${esc(im.titre)}</figcaption></figure>`).join("")}</div>
      ${t.fiche ? `<a class="fiche" href="${esc(t.fiche)}" target="_blank">Fiche PDF</a>` : ""}</section>`).join("");

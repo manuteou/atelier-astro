@@ -40,6 +40,7 @@ function barre(titre, retour) {
     h("div", { class: "spacer" }),
     retour ? null : h("input", { type: "search", placeholder: "Chercher une cible, un lieu…", value: filtre,
       oninput: (e) => { filtre = e.target.value; remplir(); } }),
+    retour ? null : h("button", { class: "ghost", title: "Un dossier par objet, un sous-dossier par travail (déplacements seulement)", onclick: dlgRanger }, "Ranger par objet…"),
     retour ? null : h("button", { class: "ghost", title: "Fabriquer un site web de ces travaux et le publier (GitHub Pages)", onclick: dlgSite }, "Publier le site…"),
     h("button", { class: "ghost", onclick: closeExplorer }, "Fermer ✕"));
 }
@@ -95,7 +96,7 @@ function detail(c) {
     const pdfBox = h("div", { class: "ex-pdf hidden" });
     const sec = h("div", { class: "ex-travail" },
       h("div", { class: "ex-thead" },
-        h("h2", {}, t.lieu || t.date ? [t.lieu, t.date].filter(Boolean).join(" — ") : t.id),
+        h("h2", {}, (t.lieu || t.date ? [t.lieu, t.date].filter(Boolean).join(" — ") : t.id) + (t.version > 1 ? ` · traitement ${t.version}` : "")),
         h("span", { class: "muted small" }, `traité le ${t.modifie}`),
         h("div", { class: "spacer" }),
         ...t.fiches.map(p => h("button", { class: "small", onclick: () => basculerPdf(pdfBox, p) }, `Fiche PDF${t.fiches.length > 1 ? " · " + p.nom : ""}`)),
@@ -161,6 +162,35 @@ function fermerLb() {
   document.removeEventListener("keydown", lb._key);
   lb.remove();
   lb = null;
+}
+
+// ------------------------------------------------------------------ rangement par objet
+async function dlgRanger() {
+  let pl;
+  try { pl = await api("GET", "/api/galerie/ranger"); } catch (e) { toast(e.message, true); return; }
+  const etat = h("div", { class: "small muted", style: "margin-top:8px;white-space:pre-wrap" });
+  const liste = pl.deplacements.length ? h("ul", { class: "fin-list" }, pl.deplacements.map(m => h("li", {},
+      h("span", { class: "mono" }, m.src.split(/[\\/]/).pop()), " → ", h("b", { class: "mono" }, `${m.objet}/${m.travail}`),
+      m.lieu_avant ? h("div", { class: "hint" }, `lieu « ${m.lieu_avant} » remplacé : mêmes nuits que le premier travail de cet objet`) : null)))
+    : h("p", {}, "Tout est déjà rangé par objet.");
+  const ign = pl.ignores.length ? h("details", { class: "small" }, h("summary", {}, `${pl.ignores.length} dossier(s) laissé(s) tel(s) quel(s)`),
+    h("ul", {}, pl.ignores.map(i => h("li", {}, h("span", { class: "mono" }, i.nom), " — ", i.raison)))) : null;
+  const go = h("button", { disabled: !pl.deplacements.length, onclick: async () => {
+    go.disabled = true; etat.textContent = "Rangement…";
+    try {
+      const j = await waitJob((await api("POST", "/api/galerie/ranger", { confirme: true })).job);
+      if (j.status !== "terminé") { etat.textContent = "Arrêté : " + (j.error || "voir le journal"); return; }
+      etat.textContent = `${j.result.deplacements.length} dossier(s) rangé(s).` + (j.result.journal ? ` Liste des déplacements : ${j.result.journal}` : "");
+      data = await api("GET", "/api/galerie");
+      grille();
+    } catch (e) { etat.textContent = "Échec : " + e.message; }
+  } }, "Ranger");
+  openDlg("Ranger par objet", h("div", {},
+    h("p", { class: "small" }, "Un dossier par objet, un sous-dossier par travail ; un nouveau traitement des mêmes nuits devient « v2 ». ",
+      "Les dossiers sont déplacés tels quels dans ", h("span", { class: "mono" }, pl.racine), " : rien n'est copié, supprimé ni écrasé."),
+    liste, ign,
+    h("div", { style: "display:flex;gap:8px;margin-top:14px" }, go, h("div", { class: "spacer" }), h("button", { class: "ghost", onclick: closeDlg }, "Fermer")),
+    etat));
 }
 
 // ------------------------------------------------------------------ site web à publier

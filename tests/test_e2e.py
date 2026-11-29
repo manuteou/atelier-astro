@@ -467,6 +467,7 @@ j = wait(ok(c.post(f"/api/projects/{NAME}/finalize", json={"confirme": True}))["
 assert j["status"] == "terminé", j["error"]
 dest = Path(j["result"]["dest"])
 assert dest.is_dir() and len(list(dest.iterdir())) == len(pl["garde"]), list(dest.iterdir())
+assert dest.parent.name == "NGC 7000" and dest.name.endswith(" - " + pl["nom"].split(" - ")[1]), dest   # Objet/date - lieu
 assert not (tmp / "Astrophoto" / NAME).exists(), "le dossier de travail aurait dû être supprimé"
 assert sorted(str(x) for x in (tmp / "Astrophoto").rglob("lights/*")) == lights_before, "poses d'origine modifiées !"
 assert not list((tmp / "Astrophoto").rglob("_calibrees")), "poses calibrées intermédiaires restantes"

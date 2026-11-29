@@ -1,9 +1,12 @@
 """Exploration des travaux terminés : pour chaque cible, ses images finales, sa fiche PDF et ses notes.
 
 Où chercher : le réglage « dossier_finaux » s'il est rempli, sinon <racine>/FINAUX TRAITES s'il existe, sinon la
-racine elle-même (où « Finaliser le travail » range les dossiers). Un travail est un dossier rangé par « Finaliser
-le travail » (« Cible - Lieu - date ») qui contient au moins une image finale JPEG ou une fiche PDF ; les anciens
-dossiers du pipeline (CIBLE_combined/keep) ne sont pas affichés.
+racine elle-même (où « Finaliser le travail » range les dossiers).
+
+Rangement : un dossier par objet (« NGC 6960 »), un sous-dossier par travail (« 2026-09-16 au 2026-09-21 - Buc »,
+puis « … - v2 » pour un nouveau traitement des mêmes nuits). Les dossiers à plat de l'ancien rangement
+(« Cible - Lieu - date ») sont encore lus, et « Ranger par objet » (ranger.py) les range. Un travail contient au moins
+une image finale JPEG ou une fiche PDF ; les anciens dossiers du pipeline (CIBLE_combined/keep) ne sont pas affichés.
 Rien n'est jamais modifié : lecture seule, vignettes mises en cache à part."""
 import hashlib
 import os
@@ -80,9 +83,83 @@ def racine():
     return f if f.is_dir() else base
 
 
+# autres désignations d'un même objet -> désignation principale (clés déjà normalisées). Seulement des équivalences
+# exactes : jamais un nom vague (« Dentelles », « Veil ») qui peut désigner plusieurs objets.
+ALIAS = {"C34": "NGC6960", "CALDWELL34": "NGC6960", "C33": "NGC6992", "CALDWELL33": "NGC6992",
+         "C20": "NGC7000", "C11": "NGC7635", "C27": "NGC6888", "C49": "NGC2237",
+         "SH2190": "IC1805", "SH2199": "IC1848", "SH2184": "NGC281", "SH2142": "NGC7380", "SH2131": "IC1396",
+         "SH2236": "IC410", "SH2275": "NGC2237", "NGC224": "M31", "NGC598": "M33", "NGC1952": "M1", "NGC1976": "M42"}
+
+
 def _cle(cible):
-    """Clé de regroupement : Sh2-132 et SH2-132 donnent la même cible, IC 1396 et IC 1396A deux cibles."""
-    return re.sub(r"[^A-Z0-9]", "", cible.upper())
+    """Clé de regroupement : Sh2-132 et SH2-132 (ou C34 et NGC 6960) donnent la même cible ; IC 1396 et IC 1396A deux
+    cibles."""
+    k = re.sub(r"[^A-Z0-9]", "", str(cible).upper())
+    return ALIAS.get(k, k)
+
+
+SEP = re.compile(r"\s+-\s*|\s*-\s+")             # « A - B », « A- B », « A -B » (jamais le tiret d'une date)
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+VERSION = re.compile(r"^v(\d+)$", re.I)
+
+
+def decouper(nom):
+    """« Cible - Lieu - date » (ancien rangement, à plat) -> (cible, lieu, date). Sans « - » : (nom, "", "")."""
+    parts = [x.strip() for x in SEP.split(nom) if x.strip()]
+    if len(parts) >= 3:
+        return parts[0], parts[1], " - ".join(parts[2:])
+    if len(parts) == 2:
+        return (parts[0], "", parts[1]) if DATE.match(parts[1]) else (parts[0], parts[1], "")
+    return nom.strip(), "", ""
+
+
+def decouper_travail(nom):
+    """Sous-dossier d'un objet, « date - lieu - v2 » -> (lieu, date, version)."""
+    lieu, date, version = [], "", 1
+    for x in (y.strip() for y in SEP.split(nom) if y.strip()):
+        m = VERSION.match(x)
+        if m:
+            version = int(m.group(1))
+        elif DATE.match(x) and not date:
+            date = x
+        else:
+            lieu.append(x)
+    return " - ".join(lieu), date, version
+
+
+def nom_travail(date, lieu, version=1):
+    return " - ".join(x for x in (date, lieu, f"v{version}" if version > 1 else "") if x) or "travail"
+
+
+def _ancien(d):
+    return bool(re.search(r"_(combined|sub)(_v\d+)?$", d.name, re.I))
+
+
+def _a_des_resultats(d):
+    try:
+        return any(f.is_file() and (f.suffix.lower() in IMG or f.suffix.lower() == ".pdf") for f in d.iterdir())
+    except OSError:
+        return False
+
+
+def est_dossier_objet(d):
+    """Dossier d'objet du nouveau rangement : pas de « - » dans le nom, pas un ancien dossier du pipeline, et des
+    sous-dossiers de travaux (ou vide, tout juste créé)."""
+    if not d.is_dir() or d.name.startswith(".") or _ancien(d) or SEP.search(d.name):
+        return False
+    return not _a_des_resultats(d)
+
+
+def dossier_objet(cible, base=None):
+    """Dossier d'objet existant pour cette cible (même clé, quelle que soit l'écriture), sinon None."""
+    base = Path(base or racine())
+    if not base.is_dir():
+        return None
+    k = _cle(cible)
+    for d in sorted(base.iterdir()):
+        if est_dossier_objet(d) and _cle(d.name) == k:
+            return d
+    return None
 
 
 def _genre(nom):
@@ -117,10 +194,20 @@ def _cible_de(dossier, fichiers):
 
 def _lieu_date(dossier):
     nom = dossier.name if dossier.name.lower() not in SOUS_DOSSIERS else dossier.parent.name
-    parts = [x.strip() for x in re.split(r"\s+-\s*|\s*-\s+", nom)]
-    if len(parts) >= 3:
-        return parts[1], " - ".join(parts[2:])
-    return "", ""
+    _, lieu, date = decouper(nom)
+    return lieu, date
+
+
+def date_traitement(fichiers):
+    """Moment où le travail a été rangé : NOTES.md (écrit à la finalisation), sinon le FIT final, sinon le plus ancien
+    fichier. Pas le plus récent : un JPEG retouché ou recopié après coup ne doit pas faire passer un ancien
+    traitement pour le dernier."""
+    notes = [f for f in fichiers if f.name.upper().endswith("NOTES.MD")]
+    fits = [f for f in fichiers if f.suffix.lower() in (".fit", ".fits")]
+    for groupe in (notes, fits, fichiers):
+        if groupe:
+            return min(f.stat().st_mtime for f in groupe)
+    return 0
 
 
 def _faits(notes):
@@ -144,7 +231,7 @@ def _faits(notes):
     return out, t
 
 
-def _travail(dossier, base):
+def _travail(dossier, base, objet=None):
     fichiers = [f for f in dossier.iterdir() if f.is_file() and not f.name.startswith(".")]
     imgs = [f for f in fichiers if f.suffix.lower() in IMG]
     pdfs = sorted(f for f in fichiers if f.suffix.lower() == ".pdf")
@@ -159,11 +246,15 @@ def _travail(dossier, base):
                     key=lambda i: (-i["version"], ordre.get(i["genre"], 9), i["nom"]))
     couverture = next((i for g in ("colorise", "naturel", "partage") for i in images if i["genre"] == g), None) \
         or (images[0] if images else None)
-    lieu, date = _lieu_date(dossier)
-    quand = max(f.stat().st_mtime for f in fichiers)
-    cible = _cible_de(dossier, fichiers)
+    if objet:                                           # nouveau rangement : Objet/date - lieu[ - vN]
+        cible = objet
+        lieu, date, version = decouper_travail(dossier.name)
+    else:
+        cible = _cible_de(dossier, fichiers)
+        (lieu, date), version = _lieu_date(dossier), 1
+    quand = date_traitement(fichiers)
     return {"id": rel(dossier), "cible": cible, "cle": _cle(cible), "nom_usuel": nom_usuel(cible, pdfs),
-            "lieu": lieu, "date": date,
+            "lieu": lieu, "date": date, "version": version, "horodatage": quand,
             "modifie": datetime.fromtimestamp(quand).strftime("%Y-%m-%d"), "images": images,
             "fiches": [{"chemin": rel(f), "nom": f.name} for f in pdfs],
             "notes": rel(notes) if notes else None, "faits": faits,
@@ -180,9 +271,16 @@ def explorer():
     for d in sorted(base.iterdir()):
         if not d.is_dir() or d.name.startswith("."):
             continue
-        if re.search(r"_(combined|sub)(_v\d+)?$", d.name, re.I):
+        if _ancien(d):
             continue                              # ancien format du pipeline (CIBLE_combined/keep) : non affiché
         try:
+            if est_dossier_objet(d):
+                for s in sorted(d.iterdir()):
+                    if s.is_dir() and not s.name.startswith("."):
+                        t = _travail(s, base, objet=d.name)
+                        if t:
+                            trav.append(t)
+                continue
             t = _travail(d, base)
         except OSError:
             t = None
@@ -193,8 +291,9 @@ def explorer():
         c = cibles.setdefault(t["cle"], {"cle": t["cle"], "cible": t["cible"], "travaux": []})
         c["travaux"].append(t)
     for c in cibles.values():
-        c["travaux"].sort(key=lambda t: t["modifie"], reverse=True)
-        c["cible"] = c["travaux"][0]["cible"]
+        c["travaux"].sort(key=lambda t: (t["horodatage"], t["version"]), reverse=True)
+        # nom affiché : celui du dossier de l'objet s'il existe (« NGC 6960 » plutôt que « C34 » d'un ancien dossier)
+        c["cible"] = next((t["cible"] for t in c["travaux"] if "/" in t["id"]), c["travaux"][0]["cible"])
         c["nom_usuel"] = next((t["nom_usuel"] for t in c["travaux"] if t["nom_usuel"]), "")
         c["couverture"] = next((t["couverture"] for t in c["travaux"] if t["couverture"]), None)
         c["modifie"] = c["travaux"][0]["modifie"]

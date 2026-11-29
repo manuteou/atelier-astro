@@ -54,6 +54,19 @@ jpg(d4 / "IC1396A_FINAL_colorise_HD_v3.jpg", (.9, .3, .3))
 jpg(d4 / "IC1396A_FINAL_colorise_HD.jpg", (.9, .3, .3))
 d5 = fin / "IC1396_combined" / "keep"
 jpg(d5 / "IC1396_FINAL_colorise_HD.jpg", (.6, .3, .3))
+d6 = fin / "NGC 6960" / "2026-09-16 au 2026-09-21 - Buc"           # nouveau rangement : un dossier par objet
+jpg(d6 / "NGC6960_FINAL_colorise_HD.jpg", (.3, .6, 1))
+(d6 / "NGC6960_NOTES.md").write_text("ancien traitement", encoding="utf-8")
+d7 = fin / "NGC 6960" / "2026-09-16 au 2026-09-21 - Buc - v2"
+jpg(d7 / "NGC6960_FINAL_colorise_HD_v2.jpg", (.4, .7, 1))
+(d7 / "NGC6960_NOTES.md").write_text("nouveau traitement", encoding="utf-8")
+t0 = time.time()
+os.utime(d6 / "NGC6960_NOTES.md", (t0 - 7200, t0 - 7200))
+os.utime(d7 / "NGC6960_NOTES.md", (t0 - 3600, t0 - 3600))
+os.utime(d6 / "NGC6960_FINAL_colorise_HD.jpg", (t0, t0))        # JPEG recopié après coup : ne fait pas passer v1 devant
+d8 = fin / "C34 - Buc - 2026-08-01"                               # ancien rangement à plat, autre nom du même objet
+jpg(d8 / "C34_FINAL_colorise_HD.jpg", (.3, .5, .9))
+os.utime(d8 / "C34_FINAL_colorise_HD.jpg", (t0 - 99999, t0 - 99999))
 (fin / "vide").mkdir()
 (base / "secret.txt").write_text("hors du dossier")
 
@@ -68,7 +81,18 @@ try:
     assert galerie.racine() == fin, "FINAUX TRAITES pris d'office quand il existe"
     r = galerie.explorer()
     cibles = {c["cle"]: c for c in r["cibles"]}
-    assert set(cibles) == {"NGC7380", "SH2132", "IC1396A"}, "anciens dossiers _combined/keep non affichés"
+    assert set(cibles) == {"NGC7380", "SH2132", "IC1396A", "NGC6960"}, "anciens dossiers _combined/keep non affichés"
+    n6 = cibles["NGC6960"]["travaux"]
+    assert [(t["id"].split("/")[-1], t["version"]) for t in n6] == [("2026-09-16 au 2026-09-21 - Buc - v2", 2),
+        ("2026-09-16 au 2026-09-21 - Buc", 1), ("C34 - Buc - 2026-08-01", 1)], [(t["id"], t["version"]) for t in n6]
+    assert n6[0]["lieu"] == "Buc" and n6[0]["date"] == "2026-09-16 au 2026-09-21" and cibles["NGC6960"]["cible"] == "NGC 6960"
+    assert "v2" in cibles["NGC6960"]["couverture"], "couverture : le dernier traitement"
+    from app import finalize  # noqa: E402
+    obj, dest = finalize.destination("NGC6960 - Le Chesnay - 2026-09-16 au 2026-09-21", fin)
+    assert obj == fin / "NGC 6960" and dest.name == "2026-09-16 au 2026-09-21 - Le Chesnay - v3", dest
+    obj, dest = finalize.destination("M 27 - Buc - 2026-11-02", fin)
+    assert obj == fin / "M 27" and dest.name == "2026-11-02 - Buc", dest
+    print("  rangement par objet : versions dans l'ordre, alias C34 = NGC 6960, nouvelle finalisation en v3")
     assert len(cibles["SH2132"]["travaux"]) == 1
     t = cibles["NGC7380"]["travaux"][0]
     assert (t["lieu"], t["date"]) == ("Buc", "2026-09-25"), t
@@ -87,11 +111,36 @@ try:
             pass
     print(f"  {len(r['cibles'])} cibles, regroupement et lecture des notes corrects")
 
+    # ranger par objet, sur une copie : à plat -> par objet, mêmes nuits -> v2 et même lieu, rien d'écrasé
+    import shutil  # noqa: E402
+    from app import ranger  # noqa: E402
+    cp = tmp / "copie"
+    for n, l, t in (("NGC 6960 - Buc- 2026-09-16 au 2026-09-21", "a", 100), ("NGC 6960 - Le Chesnay-Rocquencourt - 2026-09-16 au 2026-09-21", "b", 200),
+                    ("M 45 - Buc - 2026-10-04", "c", 50), ("Notes en vrac", "d", 10)):
+        (cp / n).mkdir(parents=True)
+        jpg(cp / n / "X_FINAL_colorise_HD.jpg", (.5, .5, .5), 60, 40)
+        (cp / n / "X_NOTES.md").write_text(l)
+        os.utime(cp / n / "X_NOTES.md", (t0 + t, t0 + t))
+    (cp / "SH2-132_mosaic_combined" / "keep").mkdir(parents=True)
+    pr = ranger.plan(cp)
+    dests = {Path(m["src"]).name: f"{m['objet']}/{m['travail']}" for m in pr["deplacements"]}
+    assert dests == {"NGC 6960 - Buc- 2026-09-16 au 2026-09-21": "NGC 6960/2026-09-16 au 2026-09-21 - Buc",
+                     "NGC 6960 - Le Chesnay-Rocquencourt - 2026-09-16 au 2026-09-21": "NGC 6960/2026-09-16 au 2026-09-21 - Buc - v2",
+                     "M 45 - Buc - 2026-10-04": "M 45/2026-10-04 - Buc"}, dests
+    assert {i["nom"] for i in pr["ignores"]} == {"SH2-132_mosaic_combined", "Notes en vrac"}
+    assert not (cp / "NGC 6960").exists(), "plan() ne touche à rien"
+    ranger.appliquer(cp, log=lambda *a: None)
+    assert (cp / "NGC 6960/2026-09-16 au 2026-09-21 - Buc - v2/X_NOTES.md").read_text() == "b"
+    assert (cp / "SH2-132_mosaic_combined" / "keep").is_dir() and (cp / "Notes en vrac").is_dir()
+    assert ranger.plan(cp)["deplacements"] == [], "une 2e fois : rien à faire"
+    shutil.rmtree(cp)
+    print("  « Ranger par objet » : déplacements prévus, appliqués, rien de plus la 2e fois")
+
     # site statique à publier : construction, incrémental, envoi sur un dépôt git
     from app import site  # noqa: E402
     dsite = tmp / "site"
     r1 = site.construire(dsite, "Test galerie", log=lambda *a: None)
-    assert r1["cibles"] == 3 and r1["convertis"] > 0, r1
+    assert r1["cibles"] == 4 and r1["convertis"] > 0, r1
     noms = {f.relative_to(dsite).as_posix() for f in dsite.rglob("*") if f.is_file()}
     assert "index.html" in noms and any(n.startswith("fiches/") for n in noms) and "img/ngc-7380/colorise.jpg" in noms, noms
     assert not any(n.endswith((".fit", ".tif", ".md")) for n in noms), "jamais de FIT, TIFF ni NOTES publiés"
@@ -110,6 +159,14 @@ try:
     lst = _sp.run(["git", "--git-dir", str(nu), "ls-tree", "-r", "--name-only", "main"], capture_output=True, text=True).stdout
     assert "index.html" in lst and "img/ngc-7380/colorise.jpg" in lst, lst
     assert site.publier(f"file://{nu}", dsite, "Test galerie", log=lambda *a: None)["publie"] == "inchangé"
+    autre = tmp / "autre_pc"                   # le dépôt a avancé ailleurs : l'envoi suivant ne doit pas être refusé
+    _sp.run(["git", "clone", "-q", "-b", "main", str(nu), str(autre)], check=True)
+    (autre / "LISEZMOI.txt").write_text("ajouté sur GitHub")
+    _sp.run(["git", "-C", str(autre), "add", "-A"], check=True)
+    _sp.run(["git", "-C", str(autre), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], check=True)
+    _sp.run(["git", "-C", str(autre), "push", "-q", "origin", "main"], check=True)
+    (dsite / "index.html").write_text((dsite / "index.html").read_text() + "\n")
+    assert site.publier(f"file://{nu}", dsite, "Test galerie", log=lambda *a: None)["publie"] == "envoyé"
     assert site.normaliser_depot("https://manuteou.github.io/astro/") == "https://github.com/manuteou/astro.git"
     assert site.normaliser_depot("https://github.com/manuteou/astro") == "https://github.com/manuteou/astro.git"
     try:
@@ -137,7 +194,7 @@ try:
             pg.wait_for_timeout(800)
             pg.click("#btnExplorer")
             pg.wait_for_selector(".ex-carte")
-            assert pg.locator(".ex-carte").count() == 3
+            assert pg.locator(".ex-carte").count() == 4
             pg.wait_for_timeout(600)
             assert pg.evaluate("() => [...document.querySelectorAll('.ex-carte img')].every(i => i.complete && i.naturalWidth > 0)")
             pg.screenshot(path=str(tmp / "grille.png"))
@@ -165,6 +222,14 @@ try:
             pg.keyboard.press("Escape")
             assert pg.locator(".ex-lb").count() == 0
             pg.click("text=← Toutes les cibles")
+            pg.click(".ex-bar button:has-text(\"Ranger par objet\")")
+            pg.wait_for_selector("#dlg:not(.hidden) .mono")
+            assert "C34 - Buc - 2026-08-01" in pg.inner_text("#dlg")
+            pg.click("#dlg button:has-text(\"Ranger\")")
+            pg.wait_for_function("() => document.querySelector('#dlg').innerText.includes('rangé')")
+            pg.click("#dlgClose")
+            assert (fin / "NGC 6960" / "2026-08-01 - Buc").is_dir() and not d8.exists()
+            assert list(fin.glob("_rangement_*.txt")), "journal des déplacements"
             pg.click(".ex-bar button:has-text(\"Publier le site\")")
             pg.wait_for_selector("#dlg:not(.hidden) button:has-text(\"Publier sur GitHub\")")
             pg.click("#dlgClose")
@@ -179,7 +244,7 @@ try:
             sp.on("pageerror", lambda e: errors.append(f"site pageerror : {e}"))
             sp.goto((tmp / "site" / "index.html").as_uri())
             sp.wait_for_selector(".carte")
-            assert sp.locator(".carte").count() == 3
+            assert sp.locator(".carte").count() == 4
             sp.click(".carte >> text=NGC 7380")
             sp.wait_for_selector(".images figure")
             assert sp.locator("a.fiche").count() == 1

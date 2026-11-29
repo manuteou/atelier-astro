@@ -19,7 +19,8 @@ JavaScript sans compilation (modules ES) affiche les étapes. Tout tourne sur la
 | `materiel.py`, `outils.py` | fiches du matériel ; outil choisi pour chaque fonction (RC Astro, GraXpert, Siril, StarNet, perso, aucun) |
 | `fitsio.py`, `color_ops.py`, `align.py` | lecture/écriture FITS, aperçus, étirement ; opérations de couleur ; alignement entre appareils |
 | `checks.py`, `remedies.py`, `report.py` | contrôles automatiques ; que faire de chaque alerte ; rapport et avis Ollama |
-| `fiche_engine.py`, `fiche_auto.py`, `finalize.py` | fiche PDF ; champs pré-remplis et brouillon Ollama ; finalisation |
+| `fiche_engine.py`, `fiche_auto.py`, `finalize.py` | fiche PDF ; champs pré-remplis et brouillon Ollama ; finalisation (dossier de l'objet / sous-dossier du travail) |
+| `galerie.py`, `ranger.py`, `site.py` | Mes travaux (lecture, regroupement par objet et alias de catalogue) ; « Ranger par objet » ; site web publié |
 | `scripts/` | scripts Python du pipeline astro-siril (appelés comme sous-processus) |
 
 ### Une étape

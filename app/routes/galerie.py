@@ -57,6 +57,22 @@ def ouvrir(data: dict):
     return {"ok": True}
 
 
+@router.get("/api/galerie/ranger")
+def ranger_plan():
+    from .. import ranger
+    return ranger.plan()
+
+
+@router.post("/api/galerie/ranger")
+def ranger_appliquer(data: dict):
+    """Range les dossiers à plat par objet (déplacements seulement, rien n'est supprimé ni écrasé)."""
+    from .. import ranger
+    if not data.get("confirme"):
+        raise ValueError("confirmation manquante")
+    return {"job": jobs.submit("Mes travaux · rangement par objet", lambda job: ranger.appliquer(log=job.write),
+                               key=galerie.racine()).id}
+
+
 @router.get("/api/galerie/site")
 def site_infos():
     from .. import site

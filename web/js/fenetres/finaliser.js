@@ -46,7 +46,7 @@ export async function dlgFinalize() {
   } }, "Finaliser et supprimer le dossier de travail");
   sure.onchange = () => { go.disabled = !sure.checked; };
   body.append(
-    h("div", { class: "field" }, h("label", {}, "Nom du dossier final (nom de l'observation - lieu - date)"), nom, where),
+    h("div", { class: "field" }, h("label", {}, "Objet - lieu - date (rangé dans le dossier de l'objet, à côté de ses travaux précédents)"), nom, where),
     warn,
     h("h3", {}, "Gardé dans ce dossier"), keep,
     h("h3", {}, "Supprimé"), del,
