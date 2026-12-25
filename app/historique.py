@@ -184,12 +184,14 @@ def proximite(a, b):
 
 
 def exemples(p, sid, k=3, recs=None):
+    from .migration_couleurs import est_ancien_p8
     """Les k choix passés les plus comparables à cette étape (autres projets seulement)."""
     if k <= 0:
         return []
     ctx = contexte(p)
     cand = [r for r in derniers(recs if recs is not None else charger())
-            if r.get("etape") == sid and r.get("projet") != p.root.name and r.get("params") is not None]
+            if r.get("etape") == sid and r.get("projet") != p.root.name and r.get("params") is not None
+            and not (sid == "P8" and est_ancien_p8(r["params"]))]          # choix de l'ancienne étape P8 : autres réglages
     cand.sort(key=lambda r: (proximite(ctx, r.get("contexte") or {}), r.get("date") or ""), reverse=True)
     return cand[:k]
 

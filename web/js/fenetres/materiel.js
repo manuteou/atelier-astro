@@ -1,6 +1,6 @@
 // Fenêtre « Matériel » : fiches des appareils.
 import { $, h, LETTERS, STATUS, S, api, toast, fileUrl, toggleConsole, stepById, openDlg, closeDlg, fmtSize } from "../core.js";
-import { pixels } from "../etapes/reglage_fin.js";
+import { pixels } from "../etapes/couleurs.js";
 import { openProject } from "../projet.js";
 
 export async function dlgMateriel() {

@@ -1,7 +1,7 @@
 // P11 : éditeur de retouches locales (cercles, zoom, déplacement de la vue).
 import { $, h, LETTERS, STATUS, S, api, toast, fileUrl, toggleConsole, stepById, openDlg, closeDlg, fmtSize } from "../core.js";
 import { initEditor } from "../editeur.js";
-import { loadImg, pixels } from "../etapes/reglage_fin.js";
+import { loadImg, pixels } from "../etapes/couleurs.js";
 import { setMode } from "../visionneuse.js";
 
 // ------------------------------------------------------------------ retouches locales (P11)

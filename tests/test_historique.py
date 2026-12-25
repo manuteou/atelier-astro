@@ -72,7 +72,7 @@ assert bloc.count("\n- ") == 3 and "gardée B (dn=0.6" in bloc, bloc
 pr = intentions.prompt(STEP_MAP["P4"], STEP_MAP["P4"].defaults(), "Moins de grain", "", bloc)
 assert "Choix passés de l'utilisateur" in pr
 assert historique.bloc_exemples(neuf, "P4", {"historique_choix": True, "ollama_exemples": 0}) == ""
-assert historique.bloc_exemples(neuf, "P8F") == ""                     # aucun choix passé à cette étape
+assert historique.bloc_exemples(neuf, "P8") == ""                     # aucun choix passé à cette étape
 
 # conseil d'Ollama noté et marqué suivi / non suivi
 p = Project.load(neuf.root)

@@ -10,7 +10,8 @@ E2E = [["A", "nebuleuse"], ["B", "nebuleuse"], ["B", "galaxie"], ["A", "nebuleus
        ["B", "nebuleuse", "multi"], ["B", "galaxie", "multi"], ["B", "nebuleuse", "multi2"],
        ["A", "nebuleuse", "generique"], ["A", "nebuleuse", "stack"]]
 SUITE = [("import en vrac", ["test_import.py"]), ("annulation et progression", ["test_annulation.py"]),
-         ("propositions de réglage fin", ["test_suggest.py"]), ("réglage fin : aperçu = pleine résolution", ["test_tune_js.py"]),
+         ("propositions de réglage fin", ["test_suggest.py"]), ("couleurs : aperçu = pleine résolution", ["test_tune_js.py"]),
+         ("couleurs : reprise des anciens projets", ["test_migration_couleurs.py"]),
          ("qualité du ciel mesurée", ["test_ciel.py"]), ("exploration des travaux terminés", ["test_galerie.py"]),
          ("halos des étoiles brillantes", ["test_halos.py"]), ("ciel des prochaines nuits", ["test_meteo.py"]),
          ("historique des choix (exemples pour Ollama)", ["test_historique.py"]),

@@ -54,7 +54,13 @@ class Project:
     def load(cls, root):
         root = Path(root)
         st = json.loads((root / "project.json").read_text(encoding="utf-8"))
-        return cls(root, st)
+        p = cls(root, st)
+        from .migration_couleurs import migrer_preset, migrer_projet
+        if migrer_projet(st):                  # projet d'avant l'étape Couleurs unique : réglages convertis
+            if st.get("preset"):
+                migrer_preset(st["preset"])
+            p.save()
+        return p
 
     def save(self):
         with LOCK:

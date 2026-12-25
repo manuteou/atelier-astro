@@ -1,8 +1,8 @@
 """Opérations de couleur sur image étirée (0-1, forme (3, H, W)).
 
-`tune` est le réglage fin de l'étape P8F : la même formule est réécrite en JavaScript (web/js/etapes/reglage_fin.js, liveTune)
-pour l'aperçu en direct ; l'application en pleine résolution passe par ici. Toute modification doit être faite
-des deux côtés.
+`compose` (base, couleurs par gaz, dégradé, puis `tune`, le réglage fin) et `star_colors` font l'étape Couleurs (P8) :
+les mêmes formules sont réécrites en JavaScript (web/js/etapes/tune.js) pour l'aperçu en direct ; l'application en
+pleine résolution passe par ici. Toute modification doit être faite des deux côtés (tests/test_tune_js.py).
 """
 import numpy as np
 
@@ -20,30 +20,43 @@ def object_weight(L, lo_pc=60, hi_pc=99.5, blur=8):
     return (w * w * (3 - 2 * w)).astype(np.float32), float(hi)
 
 
-def gradient(x, c1, c2, force=0.5, etendue=1.0, gamma=1.0):
-    """Teinte de l'objet par un dégradé de deux couleurs (zones faibles -> zones lumineuses), luminance conservée,
-    ciel non touché. `etendue` : 1 = toute la nébuleuse, franges faibles comprises (le dégradé part juste au-dessus
-    du ciel) ; 0 = seulement les zones lumineuses (au-dessus du 60e percentile, l'ancien comportement)."""
+def gradient_stats(x):
+    """Luminance lissée de l'objet et niveaux du dégradé (ciel, bruit, 60e et 99,5e percentiles). Calculés une fois :
+    l'aperçu en direct les reçoit tout faits (web/js/etapes/tune.js, gradientPixel)."""
     import cv2
     from . import fitsio
-    L = x.mean(0)
+    L = x[:3].mean(0)
     ls = cv2.GaussianBlur(L, (0, 0), 8)
     mask = fitsio.sky_mask(x)
     sky = float(np.median(ls[mask])) if mask.any() else float(np.percentile(ls, 20))
     bruit = 1.4826 * float(np.median(np.abs(ls[mask] - sky))) if mask.any() else 0.0
-    bas = sky + max(3 * bruit, 0.01)                       # juste au-dessus du ciel
-    p60, hi = float(np.percentile(ls, 60)), float(np.percentile(ls, 99.5))
+    gs = {"bas": sky + max(3 * bruit, 0.01), "bruit": bruit,   # bas : juste au-dessus du ciel
+          "p60": float(np.percentile(ls, 60)), "hi": float(np.percentile(ls, 99.5))}
+    return ls.astype(np.float32), gs
+
+
+def gradient_apply(x, ls, gs, c1, c2, force=0.5, etendue=1.0):
+    """Teinte de l'objet par un dégradé de deux couleurs (zones faibles -> zones lumineuses), luminance conservée,
+    ciel non touché. `etendue` : 1 = toute la nébuleuse, franges faibles comprises (le dégradé part juste au-dessus
+    du ciel) ; 0 = seulement les zones lumineuses (au-dessus du 60e percentile)."""
+    L = x[:3].mean(0)
+    bas, bruit, p60, hi = gs["bas"], gs["bruit"], gs["p60"], gs["hi"]
     lo = bas + (1 - float(np.clip(etendue, 0, 1))) * max(p60 - bas, 0)
     rampe = max(4 * bruit, 0.04 * (hi - lo), 1e-6)         # entrée douce dans l'objet (au-dessus du bruit), pas de bord net
     w = np.clip((ls - lo) / rampe, 0, 1)
     w = (w * w * (3 - 2 * w)).astype(np.float32)
-    t = np.clip((ls - lo) / max(hi - lo, 1e-6), 0, 1) ** gamma
+    t = np.clip((ls - lo) / max(hi - lo, 1e-6), 0, 1)
     a, b = hex_rgb(c1), hex_rgb(c2)
     col = a[:, None, None] * (1 - t) + b[:, None, None] * t
     col = col / np.maximum(col.mean(0, keepdims=True), 1e-6)          # même luminance que l'original
     target = np.clip(L[None] * col, 0, 1)
     k = np.clip(force, 0, 1.5) * w
-    return np.clip(x * (1 - k) + target * k, 0, 1).astype(np.float32)
+    return np.clip(x[:3] * (1 - k) + target * k, 0, 1).astype(np.float32)
+
+
+def gradient(x, c1, c2, force=0.5, etendue=1.0):
+    ls, gs = gradient_stats(x)
+    return gradient_apply(x, ls, gs, c1, c2, force, etendue)
 
 
 def hue_matrix(deg):
@@ -143,7 +156,90 @@ def tune(x, prm, sky):
     return np.clip(y, 0, 1).astype(np.float32)
 
 
-# ------------------------------------------------------------------ propositions de réglage fin (P8F)
+# ------------------------------------------------------------------ couleurs en direct (P8)
+# Tout ce qui suit est réécrit en JavaScript (web/js/etapes/tune.js) pour l'aperçu en direct : toute modification
+# doit être faite des deux côtés (tests/test_tune_js.py compare les deux).
+FIDELE = ((1.0, 0.16, 0.12), (0.10, 0.82, 0.92))      # Hα rouge, OIII bleu-vert : proches des teintes d'émission
+# contribution (R, V, B) d'une unité de signal Hα et d'une unité de signal OIII au-dessus du fond (cuivre-bleu sans SII :
+# SII remplacé par Hα ; mêmes coefficients que palette_narrowband.py)
+PALETTES = {"hoo": ((1.0, 0.0, 0.15), (0.0, 1.0, 1.0)), "cuivre_bleu": ((1.7, 0.75, 0.0), (0.0, 0.5, 1.4))}
+
+
+def gas_colors(prm):
+    """Couleurs (R, V, B) d'une unité d'Hα et d'une unité d'OIII."""
+    if prm.get("registre", "fidele") == "fidele":
+        ca, co = FIDELE
+    elif prm.get("palette", "perso") == "perso":
+        ca, co = (hex_rgb(prm.get(k, d)) for k, d in (("c_ha", "#ff5a2a"), ("c_oiii", "#26c4e8")))
+        ca, co = ca / max(float(ca.max()), 1e-6), co / max(float(co.max()), 1e-6)
+    else:
+        ca, co = PALETTES[prm["palette"]]
+    return np.array(ca, np.float32), np.array(co, np.float32)
+
+
+def gas_signal(x, fond, gain, lum):
+    """Signal au-dessus du fond : multiplié par le gain, puis courbe de luminosité (1 = inchangé) ; le fond ne bouge
+    pas, et ce qui est sous le fond (bruit) reste tel quel pour garder un ciel naturel."""
+    s = (x - fond) * gain
+    pos = np.clip(s / max(1 - fond, 1e-6), 0, 1) ** (1 / max(lum, 0.05)) * (1 - fond)
+    return np.where(s > 0, pos, s).astype(np.float32)
+
+
+def gas_compose(x, Hd, Od, g, prm):
+    """Couleurs par gaz. x : calque sans étoiles (3, H, W) ; Hd, Od : Hα et OIII (débruités) ; g : fh, fo (fonds),
+    alpha (part d'Hα mêlée à l'OIII), sh (signal fort de l'Hα). Renvoie (image, signal Hα, signal OIII)."""
+    fh, fo, alpha, sh = g["fh"], g["fo"], g["alpha"], g["sh"]
+    O = Od - float(prm.get("oiii_pur", 1.0)) * alpha * (Hd - fh)
+    h_sig = gas_signal(Hd, fh, 1.0, float(prm.get("ha_lum", 1.0)))
+    o_sig = gas_signal(O, fo, float(prm.get("oiii_gain", 1.8)), float(prm.get("oiii_lum", 1.0)))
+    c = float(prm.get("ha_contraste", 0.0))
+    if c > 0:
+        det = h_sig - box_blur3(h_sig, box_radius(Hd.shape[1]))
+        w = np.clip(h_sig / max(sh, 1e-6), 0, 1)                 # relief dans le signal, pas dans le ciel
+        h_sig = (h_sig + 1.5 * c * det * w).astype(np.float32)
+    ca, co = gas_colors(prm)
+    fond = (fh + fo) / 2
+    y = np.clip(fond + ca[:, None, None] * h_sig[None] + co[:, None, None] * o_sig[None], 0, 1)
+    k = float(np.clip(prm.get("force_gaz", 1.0), 0, 1))
+    return (x[:3] * (1 - k) + y * k).astype(np.float32), h_sig, o_sig
+
+
+def green_factor(stars):
+    """Facteur appliqué au vert des étoiles pour retirer son excès (rapport mesuré en flux sur les pixels d'étoiles,
+    comme neutralise_vert_etoiles.py) ; 1 si le vert n'est pas en excès."""
+    m = stars[:3].max(0) > 0.02
+    if m.sum() < 50:
+        return 1.0
+    r, g, b = (float(stars[c][m].sum()) for c in range(3))
+    ratio = g / max((r + b) / 2, 1e-9)
+    return 1.0 / ratio if ratio > 1.0 else 1.0
+
+
+def star_colors(stars, K, vert=1.0):
+    """Couleur des étoiles : vert ramené par le facteur `vert`, puis écart à la luminance multiplié par K, ménagé sur
+    les étoiles les plus brillantes (au-delà de 0,6 de luminance) pour ne pas les saturer."""
+    s = stars[:3].astype(np.float32).copy()
+    s[1] *= vert
+    L = s.mean(0)
+    gain = 1 + (K - 1) * (1 - np.clip((L - 0.6) / 0.35, 0, 1))
+    return np.clip(L[None] + gain[None] * (s - L[None]), 0, 1).astype(np.float32)
+
+
+def compose(x, prm, sky, gas=None, grad=None):
+    """Calque couleur de l'étape Couleurs (P8) : base (naturel, base calculée, gaz ou dégradé), puis réglage fin.
+    gas : (Hd, Od, g) ; grad : (ls, gs)."""
+    b = prm.get("base", "naturel")
+    if b == "gaz" and gas is not None:
+        y = gas_compose(x, gas[0], gas[1], gas[2], prm)[0]
+    elif b == "degrade" and grad is not None:
+        y = gradient_apply(x, grad[0], grad[1], prm.get("c1", "#3a5fd0"), prm.get("c2", "#ffb070"),
+                           float(prm.get("force_degrade", 0.5)), float(prm.get("etendue", 1.0)))
+    else:
+        y = x[:3]
+    return tune(y, prm, sky)
+
+
+# ------------------------------------------------------------------ propositions de réglage fin
 # Mesures directes, pas de modèle : chaque proposition est calculée pour ramener une mesure vers une cible, avec
 # les mêmes formules que tune() (temperature : r*(1+0.12t), b*(1-0.12t) ; teinte : g*(1-0.10m) ; noirs :
 # (y-nb)/(1-nb) ; saturation : L + (1+sat)(y-L)). Les cibles sont prudentes et affichées.

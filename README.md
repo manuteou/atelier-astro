@@ -59,8 +59,8 @@ Les scripts Siril générés sont gardés dans `_scripts\` : on peut toujours vo
 |---|---|
 | Stacking | S1 inventaire, choix des filtres (A / B / C) et des appareils · S2 conversion, `register -2pass`, tri du fond de ciel · S3 `seqapplyreg` + `stack` (mode B : deux stacks contrôlés par STACKCNT) · S3B combinaison des appareils (seulement avec plusieurs appareils ; en mode B, filtre par filtre) · S4 mesure FWHM / S/N, projection et qualité du ciel en mag/arcsec² (facultatif) |
 | 1 · Linéaire | P0 recadrage (rectangle dessiné sur le stack) · P1 GraXpert (trois lissages, image du fond retiré sous chaque variante) · P2 SPCC + correction S50 Pro · P3 BXT · P4 NXT linéaire |
-| 2 · Étirement et étoiles | P5 étirement (autostretch, mtf calé sur le fond, autoghs, Statistical Stretch) + neutralisation par canal · P6 StarX · P6H halos et reflets des étoiles brillantes sur le calque sans étoiles (cœur résiduel remplacé, lueur retirée, reflets entourés d'un cercle effacés ; facultatif) · P6N noirs du fond sur le calque sans étoiles (facultatif) · P6B piste secondaire (mode B) · P7 étoiles (sélection étoile par étoile avec diversité et étagement des tailles — pied resserré façon puissance, éclat du cœur gardé —, puissance, garder, supprimer ; amas protégé par un clic) · P7T image naturelle |
-| 3 · Couleurs et export | P7BIS couleur des étoiles · P8B couleurs par gaz Hα / OIII (filtre LP : rendu fidèle — hydrogène rouge, oxygène bleu-vert — ou fantaisie : deux couleurs au choix, palettes HOO et cuivre-bleu) · P8 compléments et fantaisies, facultative (fidèle : saturation, galaxie « objet entier », régions HII du LP ; fantaisies qui suivent la luminosité : doré/lave, bleu froid, teintes, dégradé de deux couleurs) + aplanissement et contraste local · P8F réglage fin en direct (température, teinte, rotation, saturation, saturation des rouges et des bleus, vibrance, luminosité, ombres et hautes lumières de la nébuleuse, contraste local, noirs ; l'aperçu change à chaque mouvement de curseur, puis application en pleine résolution ; bouton « Proposer des réglages » : curseurs placés d'après des mesures du fond, de la dominante et de la saturation, avec l'explication) · P9 fusion en écran · P10 NXT final · P11 retouches locales (éditeur : outil point vert ou anneau d'étoile, zoom à la molette, clic sur le défaut, correction visible tout de suite) · P12 export (JPEG HD/partage, TIFF 16 bits, sRGB, rotation exacte) |
+| 2 · Étirement et étoiles | P5 étirement (autostretch, mtf calé sur le fond, autoghs, Statistical Stretch) + neutralisation par canal · P6 StarX · P6H halos et reflets des étoiles brillantes sur le calque sans étoiles (cœur résiduel remplacé, lueur retirée, reflets entourés d'un cercle effacés ; facultatif) · P6N noirs du fond sur le calque sans étoiles, avec aplanissement du fond en option (facultatif) · P6B piste secondaire (mode B) · P7 étoiles (sélection étoile par étoile avec diversité et étagement des tailles — pied resserré façon puissance, éclat du cœur gardé —, puissance, garder, supprimer ; amas protégé par un clic) · P7T image naturelle |
+| 3 · Couleurs et export | P8 couleurs, **une seule étape réglée en direct** : une base (naturelle · par gaz Hα / OIII avec le filtre LP, rendu fidèle — hydrogène rouge, oxygène bleu-vert — ou fantaisie : deux couleurs au choix, palettes HOO et cuivre-bleu · dégradé de deux couleurs ou teinte prête · base calculée : galaxie « objet entier », doré/lave, bleu froid, régions HII du LP), le réglage fin (température, teinte, rotation, saturations, vibrance, luminosité, ombres et hautes lumières, contraste local, noirs) et la couleur des étoiles, dans un seul panneau de curseurs ; l'aperçu change à chaque mouvement, mémos A/B/C côte à côte, bouton « Proposer des réglages » d'après des mesures, puis application en pleine résolution · P9 fusion en écran · P10 NXT final · P11 retouches locales (éditeur : outil point vert ou anneau d'étoile, zoom à la molette, clic sur le défaut, correction visible tout de suite) · P12 export (JPEG HD/partage, TIFF 16 bits, sRGB, rotation exacte) |
 | Fiche | P13 fiche PDF (carte du ciel, histoire, anecdote, images, fiche technique depuis le projet). Pré-remplis d'après les données : lieu (SITELAT/SITELONG des poses -> ville et région via OpenStreetMap), constellation et coordonnées, visibilité calculée pour ton lieu, phrases sur les images. Bouton « Brouillon des textes (Ollama) » : nom usuel, taille, catalogues, découverte, nom, nature, anecdote, à vérifier |
 
 Sur chaque étape : tu règles une ou plusieurs variantes (A, B, C… jusqu'à 6), **Lancer**, puis tu compares
@@ -196,7 +196,7 @@ DBXtract (absent de l'appli), étoile marquante (absente).
   variantes et propose les réglages. En S3 : « Quelles poses écarter ? », il choisit parmi les poses signalées par
   le tri, jamais d'autres. Modèle : gemma4 par défaut s'il est installé (réglable : `ollama_intent_model`).
 - **Avis local (Ollama)** : seulement aux étapes où les chiffres aident à choisir (S3, S3B, S4, P3, P4, P5, P6H, P6N,
-  P7, P7BIS, P8, P8F, P10).
+  P7, P8, P10).
 - **Pas de texte libre** : la demande au modèle est toujours écrite par l'appli à partir d'une liste fermée ; le
   rapport qu'il reçoit est débarrassé des champs saisis (titre, signature, noms) et nettoyé. Une consigne glissée
   dans un champ ne peut donc pas le détourner. Ses réponses sont contrôlées (réglages connus, affichés, dans leurs
@@ -252,41 +252,49 @@ Testés le 1er novembre 2026 sur le PC de l'auteur (RTX 5070 12 Go) :
   fond écrasé. Les contrôles chiffrés de l'appli détectent déjà ces six défauts : pas d'intégration pour l'instant.
 - **Proposer des réglages fins** d'après l'image : sur 5 défauts corrigeables (fond vert, délavé, couleurs ternes,
   dominantes chaude et froide), aucun des deux n'en corrige plus de deux, et ni l'un ni l'autre ne voit les dominantes.
-  Le bouton « Proposer des réglages » de P8F calcule donc ses propositions par des mesures (`color_ops.suggest`,
+  Le bouton « Proposer des réglages » de l'étape Couleurs (P8) calcule donc ses propositions par des mesures (`color_ops.suggest`,
   testé par `tests/test_suggest.py`).
 - **Réglages appliqués à toutes les demandes** : contexte limité à 8 192 jetons (`ollama_num_ctx`) et réflexion
   coupée. Sans cela, bonsai-2:27b occupait 27 Go au lieu de 8,5 Go et répondait 7 fois plus lentement ; avec la
   réflexion, plus de 8 minutes pour une fiche.
 
-## Couleurs : fidèle par gaz, ou fantaisie
+## Couleurs : une seule étape, en direct (P8)
 
-Le parcours des couleurs tient en une règle : **la couleur suit le gaz**.
-- **P8B « Couleurs par gaz »** est l'étape principale dès qu'il y a du filtre LP. Rendu **fidèle** proposé d'office :
-  hydrogène rouge, oxygène bleu-vert, là où ils sont ; les trois variantes ne diffèrent que par le gain de l'OIII
-  (1,2 à peine révélé · 1,8 visible · 2,6 bien visible). Rendu **fantaisie** au choix : deux couleurs par gaz, ou
-  les palettes HOO et cuivre-bleu. Des réglages enregistrés avant ce choix (presets) restent des fantaisies, à l'identique.
-- **P8 « Compléments et fantaisies »** devient facultative : la passer envoie les couleurs par gaz directement au
-  réglage fin et à la fusion. Elle garde le rendu fidèle sans LP (saturation, galaxie), les corrections (aplanir,
-  contraste local) et les fantaisies qui suivent la luminosité (doré, dégradés…), étiquetées comme telles.
-- **P8F** : réglage fin en direct, dans tous les cas.
+Toutes les couleurs se règlent au même endroit, avec un aperçu qui suit chaque curseur (les anciennes étapes
+P7BIS couleur des étoiles, P8B couleurs par gaz, P8 compléments et P8F réglage fin sont réunies). Le panneau a cinq
+sections repliables :
+- **Base** : naturelle (couleurs mesurées) ; **par gaz** (proposée d'office dès qu'il y a du filtre LP : la couleur
+  suit le gaz) ; **dégradé** de deux couleurs, fantaisie qui suit la luminosité (teintes prêtes rose, rouge Hα,
+  émeraude) ; ou une **base calculée** par script (galaxie « objet entier », doré/lave, bleu froid, régions HII du LP
+  en mode B galaxie), préparée une fois en quelques secondes, puis tous les curseurs agissent par-dessus.
+- **Couleurs par gaz** : rendu fidèle (hydrogène rouge, oxygène bleu-vert) ou fantaisie (deux couleurs, HOO,
+  cuivre-bleu) ; gain de l'OIII (1,2 à peine révélé · 1,8 visible · 2,6 bien visible), luminosité de chaque gaz,
+  retrait de l'Hα mêlé à l'OIII, contraste local de l'Hα, force.
+- **Dégradé**, **Réglage fin** et **Étoiles** (renfort de couleur K, retrait de l'excès de vert).
 
-## Bicolore Hα / OIII (P8B, filtre LP)
+Ce qui reste lent n'est fait qu'une fois et gardé en cache : la séparation Hα / OIII avec son débruitage (refaite
+quand on change un débruitage) et la base calculée (refaite quand on change sa force). Tout le reste est instantané.
+« Mémoriser A / B / C » garde l'état des curseurs, « Côte à côte » montre les mémos ensemble. L'aperçu (en
+JavaScript) et la pleine résolution (en Python) utilisent les mêmes formules : `tests/test_tune_js.py` vérifie qu'ils
+donnent la même image à 1/255 près. Deux bases ne se cumulent plus (par gaz puis doré, par exemple) : le réglage fin
+donne la touche finale. L'aplanissement du fond est passé à l'étape P6N, où il a sa place (c'est une correction du
+fond, pas une couleur).
 
-Avec le filtre bi-bande (LP), l'Hα et l'OIII n'ont pas les mêmes besoins : l'OIII est plus faible et plus bruité,
-l'Hα supporte du contraste. L'étape sépare le calque sans étoiles en deux calques mono, montrés en noir et blanc sous
-chaque variante :
+**Projets et presets d'avant** : à l'ouverture, les réglages des anciennes étapes de couleur sont convertis vers la
+nouvelle étape, qui passe « à refaire » avec un message qui le dit (le rendu peut différer un peu : la saturation de
+Siril et le contraste local de l'ancienne P8 sont remplacés par leurs curseurs du réglage fin).
+
+### Séparation des gaz (filtre LP)
+
+L'Hα et l'OIII n'ont pas les mêmes besoins : l'OIII est plus faible et plus bruité, l'Hα supporte du contraste.
 - **Hα** = canal rouge ; **OIII** = moyenne du vert et du bleu, **moins la part d'Hα qui s'y mêle** (mesurée sur les
   zones où l'Hα domine). Sans ce retrait, les deux gaz se superposent partout et deux couleurs opposées (rouge et
   turquoise) se mélangent en gris ou blanc.
-- **Traitement de chaque gaz** : débruitage (l'OIII d'abord, avant son gain, pour ne pas grossir son bruit), gain du
-  signal au-dessus du fond, luminosité, contraste local pour l'Hα. Le fond du ciel garde son niveau.
-- **Débruitage de l'OIII adapté à P4** : la force proposée baisse quand P4 était fort (P4 à 0,8 → 0,2), et une
-  alerte signale un débruitage cumulé trop fort (risque d'aspect « plastique »).
-- **Recombinaison** : deux couleurs au choix (une par gaz), ou les palettes HOO et cuivre-bleu.
-
-Le résultat sert d'entrée à P8, qui propose alors « aucune » couleur (tu peux la passer ou y ajouter une touche).
-Sans poses LP (ou en mode C avec le large bande), l'étape est sans objet. En mode A (LP et large bande mélangés), la
-séparation est moins nette : l'appli le signale.
+- **Débruitage de l'OIII avant son gain**, adapté à P4 : la force proposée baisse quand P4 était fort (P4 à 0,8 →
+  0,2), et une alerte signale un débruitage cumulé trop fort (risque d'aspect « plastique »). Les deux gaz traités
+  sont montrés en noir et blanc sous le résultat appliqué.
+- Sans poses LP (ou en mode C avec le large bande), la base par gaz est indisponible. En mode A (LP et large bande
+  mélangés), la séparation est moins nette : l'appli le signale.
 
 ## Ciel du lieu (Bortle) et signature
 
@@ -400,9 +408,7 @@ l'aperçu, avec ce qu'elles veulent dire. Ce sont des mesures, toujours faites d
 | P6N noirs | part des zones faibles tombées au noir, noir écrasé |
 | P7 / P9 (mode B), S3B | étoiles doublées ou décalées entre deux calques ou deux appareils |
 | P7T, P9 | `controle.py` : neutralité du fond, régularité, écrêtage, exactitude de la fusion |
-| P8B bicolore | débruitage de l'OIII sans effet, débruitage cumulé fort (P4 + OIII), pixels saturés, grain du fond qui augmente |
-| P8 couleurs | grain du fond qui augmente nettement |
-| P8F réglage fin | zones poussées au maximum, fond écrasé au noir (si le fond n'est pas protégé) |
+| P8 couleurs | débruitage cumulé fort sur l'OIII (P4 + gaz), zones poussées au maximum, fond écrasé au noir (si le fond n'est pas protégé), grain du fond qui augmente nettement |
 | P12 export | JPEG conforme à la version choisie, naturelle et colorisée non interverties, bande vide sur un bord, profil sRGB |
 
 Ils ne jugent pas l'esthétique : le choix entre deux rendus reste le tien.

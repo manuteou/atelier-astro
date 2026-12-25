@@ -474,7 +474,9 @@ class Noirs(Step):
             "« Protéger la nébuleuse » n'assombrit que le ciel, en épargnant progressivement les zones de l'objet et ses "
             "franges faibles. « Douceur » arrondit le pied de la courbe au lieu de couper net, pour garder le signal "
             "le plus faible. Trop noir = franges de nébulosité perdues et bruit du fond plus visible : les contrôles "
-            "indiquent la part de signal faible perdue.")
+            "indiquent la part de signal faible perdue. « Aplanir le fond » (facultatif, avant les noirs) retire les plaques, "
+            "bandes ou taches de teinte du fond : pas sur une nébuleuse qui remplit le champ ; dessine une zone de contrôle "
+            "sur une partie faible de l'objet pour vérifier qu'elle n'est pas effacée.")
     params = [
         P("niveau", "Niveau du fond visé (sur 255)", "float", 18, 2, 40, 1,
           help="25 léger (proche du pipeline, qui ne fait que neutraliser le fond) · 18 moyen · 12 noir ; voir la "
@@ -483,6 +485,11 @@ class Noirs(Step):
         P("seuil_objet", "Début de la nébuleuse (percentile)", "float", 70, 40, 95, 1, show_if={"proteger": [True]},
           help="plus bas = protège davantage de zones faibles ; plus haut = assombrit plus près de l'objet"),
         P("douceur", "Douceur du pied de courbe", "float", 0.5, 0, 1, 0.05),
+        P("aplanir", "Aplanir le fond d'abord", "bool", False),
+        P("part_ciel", "Part de ciel", "float", 0.85, 0.5, 0.95, 0.05, show_if={"aplanir": [True]}),
+        P("sigma", "Sigma (px)", "float", 40, 10, 120, 5, show_if={"aplanir": [True]}),
+        P("zone", "Zone de contrôle x,y,l,h", "text", "", show_if={"aplanir": [True]},
+          help="bras externe faible ou frange de la nébuleuse : dessine-la sur l'aperçu"),
     ]
     default_variants = [{"niveau": 25}, {"niveau": 18}, {"niveau": 12}]
     preview_key = "starless_noir"
@@ -500,13 +507,23 @@ class Noirs(Step):
     def run(self, ctx, prm, tag):
         import cv2
         p = ctx.p
-        d, h = fitsio.read(starless_base(p))
+        src = starless_base(p)
+        info0 = []
+        if prm.get("aplanir"):
+            plat = ctx.out(tag, "plat")
+            args = [src, plat, prm["part_ciel"], int(prm["sigma"]), 1]
+            if str(prm.get("zone") or "").strip():
+                args += [int(float(v)) for v in str(prm["zone"]).split(",")[:4]]
+            txt = ctx.py("aplanir_fond_ciel.py", args)
+            info0 += [l for l in txt.splitlines() if "%" in l or "conserv" in l][-3:]
+            src = plat
+        d, h = fitsio.read(src)
         L = d.mean(0)
         skym = fitsio.sky_mask(d)
         skies = np.array([float(np.median(d[c][skym])) for c in range(d.shape[0])])
         sky = float(skies.mean())
         target = prm["niveau"] / 255.0
-        info = [f"Fond du ciel avant (R/V/B, ciel seul) : {' / '.join(f'{v * 255:.1f}' for v in skies)} sur 255 → visé "
+        info = info0 + [f"Fond du ciel avant (R/V/B, ciel seul) : {' / '.join(f'{v * 255:.1f}' for v in skies)} sur 255 → visé "
                 f"{prm['niveau']:.0f}/255 sur les trois canaux"]
         if target >= skies.min():
             info.append("Le fond est déjà plus sombre que le niveau visé sur au moins un canal : image inchangée "
@@ -558,7 +575,8 @@ class Noirs(Step):
     def notes(self, p, st):
         x = st["params"]
         return (f"Noirs du fond : niveau {x.get('niveau'):.0f}/255, douceur {x.get('douceur')}"
-                + (f", nébuleuse protégée (percentile {x.get('seuil_objet'):.0f})" if x.get("proteger") else ""))
+                + (f", nébuleuse protégée (percentile {x.get('seuil_objet'):.0f})" if x.get("proteger") else "")
+                + (f" ; fond aplani (part de ciel {x.get('part_ciel')}, sigma {x.get('sigma')})" if x.get("aplanir") else ""))
 
 
 class Halos(Step):

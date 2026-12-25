@@ -199,7 +199,8 @@ def list_presets():
     out = []
     for f in sorted(PRESETS_DIR.glob("*.json")):
         try:
-            d = json.loads(f.read_text(encoding="utf-8"))
+            from .migration_couleurs import migrer_preset
+            d = migrer_preset(json.loads(f.read_text(encoding="utf-8")))
             out.append({"file": f.stem, "name": d.get("name", f.stem), "type": d.get("type", ""),
                         "description": d.get("description", ""), "steps": sorted(d.get("steps", {}).keys())})
         except Exception:
@@ -228,7 +229,8 @@ def save_preset(p, name, description="", steps=None):
 
 
 def load_preset(file):
-    return json.loads((PRESETS_DIR / f"{file}.json").read_text(encoding="utf-8"))
+    from .migration_couleurs import migrer_preset
+    return migrer_preset(json.loads((PRESETS_DIR / f"{file}.json").read_text(encoding="utf-8")))
 
 
 def apply_preset(p, file):

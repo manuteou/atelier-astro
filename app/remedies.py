@@ -31,10 +31,10 @@ def remedy(p, sid, line):
         return {"conseil": conseil, "etape": etape, "reglages": reglages or {}}
 
     # --- réglage fin des couleurs ---------------------------------------------------
-    if sid == "P8F" and "saturées après réglage fin" in l:
+    if sid == "P8" and "saturées après les couleurs" in l:
         return r("Des zones lumineuses sont poussées au maximum : baisse la luminosité ou la saturation et réapplique.",
                  "ici", {"luminosite": "-0.08", "saturation": "-0.1"})
-    if sid == "P8F" and "noir écrasé" in l:
+    if sid == "P8" and "noir écrasé" in l:
         return r("Le fond part au noir : baisse « Noirs » ou coche « Protéger le fond », puis réapplique.",
                  "ici", {"noirs": "-0.02", "proteger_fond": True})
     if sid == "P11" and "hors des cercles" in l:
@@ -59,7 +59,7 @@ def remedy(p, sid, line):
     if "fond, grille" in l:
         return r("Le fond n'est pas uniforme d'une zone à l'autre. Si la nébuleuse remplit une grande partie du cadre, "
                  "c'est souvent elle qui est mesurée, pas un défaut : regarde l'image. S'il y a de vraies plaques ou un "
-                 "dégradé : option « Aplanir le fond » à l'étape Couleurs (P8).", "P8", {"aplanir": True})
+                 "dégradé : option « Aplanir le fond » à l'étape Noirs du fond (P6N).", "P6N", {"aplanir": True})
     if "noir écrasé" in l or "zones faibles sont devenues noires" in l:
         if sid == "P6N":
             return r("Fond moins sombre, plus de douceur et nébuleuse protégée, puis relance.", "ici",
@@ -132,8 +132,8 @@ def remedy(p, sid, line):
         return r("Vérifie la licence NoiseXTerminator dans le journal, ou augmente la force et relance.", "ici", {"dn": "+0.2"})
     if "plus granuleux" in l:
         if sid == "P8":
-            return r("Normal avec une saturation ou un contraste local forts. Le débruitage final (P10) peut le corriger ; "
-                     "sinon baisse la force ici.", "suite")
+            return r("Normal avec une saturation, un gain de l'OIII ou un contraste local forts. Le débruitage final (P10) "
+                     "peut le corriger ; sinon baisse-les ici.", "suite")
         return r("Le grain augmente : un débruitage final (P10) peut le corriger.", "suite")
     # --- étoiles --------------------------------------------------------------------
     if "étoiles doublées" in l:

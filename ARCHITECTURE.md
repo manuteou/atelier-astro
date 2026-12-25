@@ -17,7 +17,8 @@ JavaScript sans compilation (modules ES) affiche les étapes. Tout tourne sur la
 | `inventory.py`, `organize.py` | lecture des en-têtes FITS, classes de filtres, clés d'appareil ; import en vrac et rangement (calibration comprise) |
 | `calibration.py` | maîtres et poses calibrées avant l'alignement |
 | `materiel.py`, `outils.py` | fiches du matériel ; outil choisi pour chaque fonction (RC Astro, GraXpert, Siril, StarNet, perso, aucun) |
-| `fitsio.py`, `color_ops.py`, `align.py` | lecture/écriture FITS, aperçus, étirement ; opérations de couleur ; alignement entre appareils |
+| `fitsio.py`, `color_ops.py`, `align.py` | lecture/écriture FITS, aperçus, étirement ; opérations de couleur (mêmes formules en JavaScript dans `web/js/etapes/tune.js`) ; alignement entre appareils |
+| `migration_couleurs.py` | reprise des projets et presets d'avant l'étape Couleurs unique |
 | `checks.py`, `remedies.py`, `report.py` | contrôles automatiques ; que faire de chaque alerte ; rapport et avis Ollama |
 | `fiche_engine.py`, `fiche_auto.py`, `finalize.py` | fiche PDF ; champs pré-remplis et brouillon Ollama ; finalisation (dossier de l'objet / sous-dossier du travail) |
 | `galerie.py`, `ranger.py`, `site.py` | Mes travaux (lecture, regroupement par objet et alias de catalogue) ; « Ranger par objet » ; site web publié |
@@ -37,7 +38,7 @@ infos deviennent des alertes ; `remedies.remedy` dit où agir et quels réglages
 | `combine.py` | S3B combinaison de plusieurs appareils |
 | `lineaire.py` | P0 cadrage, P1 fond, P2 calibration des couleurs, P3 netteté, P4 débruitage |
 | `etoiles.py` | P5 étirement, P6 séparation, P6N noirs, P6B piste secondaire, P7 étoiles, P7T naturel |
-| `couleurs.py`, `reglage_fin.py` | P7BIS couleur des étoiles, P8 couleurs ; P8F réglage fin en direct |
+| `couleurs.py` | P8 couleurs en direct (base, gaz, dégradé, réglage fin, étoiles) ; calculs lents en cache |
 | `fusion.py`, `retouches.py` | P9 fusion, P10 débruitage final ; P11 retouches |
 | `export.py` | P12 export, P13 fiche PDF |
 
@@ -63,7 +64,7 @@ coupée (suppression des fichiers à la finalisation).
 | `js/travaux.js` | suivi d'un travail : journal, barre de progression, bouton Annuler |
 | `js/comparer.js` | rideau avant/après, zoom synchronisé des cartes de résultats |
 | `js/visionneuse.js` | plein écran (zoom, zone, cadre, point) |
-| `js/etapes/` | interfaces propres à une étape : cadrage (P0), réglage fin (P8F), retouches (P11), fiche (P13) |
+| `js/etapes/` | interfaces propres à une étape : cadrage (P0), couleurs en direct (P8 : `couleurs.js`, formules dans `tune.js`), retouches (P11), fiche (P13) |
 | `js/fenetres/` | nouveau projet, réglages, matériel, presets, NOTES, finalisation |
 
 `window.atelier` expose les fonctions principales pour la console du navigateur et les tests.

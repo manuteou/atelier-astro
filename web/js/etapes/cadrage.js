@@ -1,7 +1,7 @@
 // P0 : cadre dessiné à la souris sur l'aperçu du stack.
 import { $, h, LETTERS, STATUS, S, api, toast, fileUrl, toggleConsole, stepById, openDlg, closeDlg, fmtSize } from "../core.js";
 import { initEditor } from "../editeur.js";
-import { pixels } from "../etapes/reglage_fin.js";
+import { pixels } from "../etapes/couleurs.js";
 import { renderMain } from "../page.js";
 
 // ------------------------------------------------------------------ cadrage à la souris

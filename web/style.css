@@ -166,6 +166,19 @@ body.console-open .layout { height: calc(100% - 52px - 298px); }
 .live-val { display: inline-block; width: 48px; text-align: right; font-size: 12px; }
 .live-row { grid-template-columns: 1fr auto; } .live-row label { grid-column: 1 / 3; }
 .live-check { font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+.live-section { border: 1px solid var(--line, #2a2f3a); border-radius: 6px; padding: 4px 8px 8px; }
+.live-section > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 3px 0; }
+.live-section[open] > summary { margin-bottom: 4px; }
+.live-section .live-row { margin-top: 4px; }
+.live-row select, .live-row input[type=color] { grid-column: 1 / 3; width: 100%; }
+.live-memos { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; justify-content: start; }
+.live-memos .memo { display: inline-flex; gap: 2px; }
+.live:has(.live-section) .live-view { position: sticky; top: 8px; align-self: start; }
+.live:has(.live-section) .live-panel { max-height: calc(100vh - 90px); overflow-y: auto; padding-right: 4px; }
+@media (max-width: 900px) { .live:has(.live-section) .live-view { position: static; } .live:has(.live-section) .live-panel { max-height: none; } }
+.live-strip { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; margin: 0 0 12px; }
+.memo-card { flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px; }
+.memo-canvas { width: 100%; height: auto; border-radius: 6px; background: #000; }
 input[type=color] { width: 48px; height: 30px; padding: 0 2px; border-radius: 6px; }
 @media (max-width: 900px) { .live { grid-template-columns: 1fr; } }
 

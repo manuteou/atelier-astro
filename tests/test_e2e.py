@@ -243,7 +243,9 @@ run("P6"); val("P6")
 _, vs6h = run("P6H", [{"reflets": "150,80,30"}, {"force": 0.6, "n_etoiles": 0}]); val("P6H", 0)
 assert any(l.startswith("Reflet 1 effacé") for l in vs6h[0]["info"]), vs6h[0]["info"]
 assert ok(c.get(f"/api/projects/{NAME}"))["state"]["files"].get("starless_halos"), "calque corrigé retenu"
-st, vs = run("P6N", [{"niveau": 18}, {"niveau": 6, "proteger": False, "douceur": 0}, {"niveau": 10}]); val("P6N", 2)
+st, vs = run("P6N", [{"niveau": 18}, {"niveau": 6, "proteger": False, "douceur": 0}, {"niveau": 10},
+                     {"niveau": 18, "aplanir": True, "zone": "120,60,40,40"}]); val("P6N", 2)
+assert any("%" in l for l in vs[3]["info"][:3]) and "fond aplani" not in str(vs[2]["info"]), vs[3]["info"][:4]   # aplanissement (ex-P8)
 if MODE == "B":
     run("P6B"); val("P6B")
 _, vs7 = run("P7", [{"methode": "selection", "n_ciel": 150, "n_objet": 20, "amas": "200,60,30,10"},
@@ -257,62 +259,67 @@ if MODE == "B" and TTYPE == "nebuleuse":
     p7 = next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P7")
     assert p7["dyn"].get("source") == "ir", "mode B nébuleuse : étoiles IRCUT proposées par défaut"
 run("P7T"); val("P7T")
-run("P7BIS", [{"K": 1.4}, {"K": 1.8}]); val("P7BIS", 1)
-p8b = next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P8B")
-if p8b["applies"]:
-    assert p8b["dyn"]["oiii_debruit"] == 0.2, p8b["dyn"]           # P4 validé à 0.8 : débruitage OIII léger proposé
-    st, vs = run("P8B", [{"palette": "perso", "c_ha": "#ff3020", "c_oiii": "#20c0ff", "oiii_debruit": 0.35},
-                         {"palette": "cuivre_bleu", "ha_contraste": 0.5}, {"palette": "hoo", "oiii_gain": 2.5},
-                         {"palette": "perso", "oiii_debruit": 0.9}])
-    for v in vs:
-        assert len(v["images"]) == 2 and any("Séparation" in l for l in v["info"]), v["info"][:3]
-    # réglages d'avant le « rendu » (palette ou couleurs sans registre) : restent des fantaisies, même image qu'avant
-    assert vs[0]["params"]["registre"] == "fantaisie" and any("Hα #ff3020" in l for l in vs[0]["info"]), vs[0]["info"]
-    assert all(v["registre"] == "fidele" for v in p8b["default_variants"]), p8b["default_variants"]
-    assert [v["oiii_gain"] for v in p8b["default_variants"]] == [1.2, 1.8, 2.6]
-    assert any("débruitage cumulé fort" in l for l in vs[3]["info"]), vs[3]["info"]
+# ---- couleurs : une seule étape réglée en direct (P8)
+def live(prm):
+    return ok(c.post(f"/api/projects/{NAME}/couleurs/live", json={"params": prm}))
+
+
+def prepare(prm):
+    lv = live(prm)
+    if lv.get("manque"):
+        r = ok(c.post(f"/api/projects/{NAME}/couleurs/prepare", json={"params": prm}))
+        j = wait(r["job"])
+        assert j["status"] == "terminé", (j["error"], j["log"][-10:])
+        lv = live(prm)
+    assert not lv.get("manque"), lv
+    return lv
+
+
+p8 = next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P8")
+assert p8["interaction"] == "live" and p8["single"] and [t for t, _ in p8["sections"]][0] == "Base", p8["sections"]
+lv = live({"base": "naturel"})
+assert lv["base"].endswith(".jpg") and 0 <= lv["sky"] < 0.5 and lv["degrade"]["ls"].endswith(".ls"), lv
+if p8["gaz_possible"]:
+    assert p8["dyn"]["oiii_debruit"] == 0.2 and p8["dyn"]["base"] == "gaz", p8["dyn"]   # P4 à 0.8 : OIII débruité léger
+    assert live({"base": "gaz", "oiii_debruit": 0.35}) == {"manque": ["gaz"]}
+    lv = prepare({"base": "gaz", "oiii_debruit": 0.35})
+    assert lv["gaz"]["ha"].endswith(".ha") and 0 <= lv["gaz"]["alpha"] <= 0.9, lv["gaz"]
+    sg = ok(c.post(f"/api/projects/{NAME}/couleurs/suggest", json={"params": {"base": "gaz", "oiii_debruit": 0.35}}))
+    assert "temperature" in sg["reglages"] and sg["lignes"], sg
+    gaz = {"base": "gaz", "registre": "fantaisie", "palette": "perso", "c_ha": "#ff3020", "c_oiii": "#20c0ff",
+           "oiii_debruit": 0.35, "K": 1.8, "temperature": 0.2}
+    st, vs = run("P8", [gaz])
+    v = vs[0]
+    assert len(v["images"]) == 2 and any(l.startswith("Gaz :") for l in v["info"]), v["info"][:4]
+    assert any("Débruitage de l'OIII" in l for l in v["info"]), v["info"]
     import numpy as np
     from astropy.io import fits as _f
-    b = _f.getdata(str(tmp / "Astrophoto" / NAME / vs[0]["outputs"]["bicolore"])).astype(float)
-    print("  bicolore : médianes R/V/B", [round(float(np.median(b[c])), 3) for c in range(3)])
-    # rendu fidèle (défaut) : hydrogène rouge, oxygène bleu-vert ; plus de gain = plus de bleu-vert
-    _, vf = run("P8B", [{"oiii_gain": 1.2}, {"oiii_gain": 2.6}])
-    assert all(any("rendu fidèle" in l for l in v["info"]) for v in vf), vf[0]["info"]
-    f1, f2 = (_f.getdata(str(tmp / "Astrophoto" / NAME / v["outputs"]["bicolore"])).astype(float) for v in vf)
-    obj = f1[0] > np.percentile(f1[0], 97)
-    assert f1[0][obj].mean() > 1.5 * f1[2][obj].mean(), "fidèle : l'hydrogène reste rouge"
-    assert f2[2].mean() > f1[2].mean() and abs(f2[0].mean() - f1[0].mean()) < 0.2 * (f2[2].mean() - f1[2].mean()) + 1e-4, \
-        "le gain de l'OIII ajoute du bleu-vert sans toucher au rouge"
-    val("P8B", 0)
-    meta8 = next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P8")
-    assert meta8["default_variants"][0]["methode"] == "aucune" and meta8["optional"] and meta8["summary"], meta8["default_variants"]
-    # P8 passée : les couleurs par gaz vont directement au réglage fin et à la fusion
-    ok(c.post(f"/api/projects/{NAME}/steps/P8/skip"))
-    etat = ok(c.get(f"/api/projects/{NAME}"))
-    assert next(s for s in etat["steps"] if s["id"] == "P8F")["ready"] and next(s for s in etat["steps"] if s["id"] == "P9")["ready"]
-    assert ok(c.get(f"/api/projects/{NAME}/live"))["base"].endswith(".jpg")
-    run("P9")
-    print("  couleurs par gaz : rendu fidèle vérifié ; P8 passée, fusion directe")
+    _, vf1 = run("P8", [{"base": "gaz", "oiii_debruit": 0.35, "oiii_gain": 1.2}])
+    _, vf2 = run("P8", [{"base": "gaz", "oiii_debruit": 0.35, "oiii_gain": 2.6}])
+    f1, f2 = (_f.getdata(str(tmp / "Astrophoto" / NAME / v[0]["outputs"]["G_final"])).astype(float) for v in (vf1, vf2))
+    assert f2[2].mean() > f1[2].mean(), "le gain de l'OIII ajoute du bleu-vert"
+    _, vc = run("P8", [{"base": "gaz", "oiii_debruit": 0.9}])
+    assert any("débruitage cumulé fort" in l for l in vc[0]["info"]), vc[0]["info"]
+    print("  couleurs par gaz : séparation en cache, aperçu, propositions, gain de l'OIII et alerte de cumul vérifiés")
     BICOLORE = True
 else:
-    assert "séparables" in p8b["why"], p8b["why"]
-    print("  bicolore sans objet :", p8b["why"])
+    assert "séparables" in p8["gaz_why"], p8["gaz_why"]
+    print("  couleurs par gaz sans objet :", p8["gaz_why"])
     BICOLORE = False
-variants = [{"methode": "satu", "satu": 0.3}, {"methode": "dore", "force": 0.3},
-            {"methode": "objet", "force": 0.8, "contraste": True},
-            {"methode": "froid", "force": 0.4, "aplanir": True, "zone": "120,60,40,40"},
-            {"methode": "degrade", "c1": "#2040ff", "c2": "#ffa040", "force": 0.6}, {"methode": "hoo", "force": 0.8}]
-if MODE == "B" and TTYPE == "galaxie":
-    variants[-1] = {"methode": "hii", "force": 1.0}
-_, vs8 = run("P8", variants); val("P8", 1)
-if BICOLORE:
-    assert vs8[0]["info"][0].startswith("Entrée : couleurs par gaz"), vs8[0]["info"][:2]
-run("P8", [{"methode": "rose", "force": 0.5}, {"methode": "cuivre_bleu", "force": 1.0}]); val("P8", 0)
-lv = ok(c.get(f"/api/projects/{NAME}/live"))
-assert lv["base"].endswith(".jpg") and 0 <= lv["sky"] < 0.5, lv
+# base calculée : préparée une fois (travail suivi), puis réglage fin par-dessus
+calc = {"base": "hii", "force_base": 1.0} if MODE == "B" and TTYPE == "galaxie" else {"base": "dore", "force_base": 0.3}
+assert live(calc).get("manque") == ["base"]
+prepare(calc)
+_, vb = run("P8", [{**calc, "saturation": 0.2}])
+assert vb[0]["info"][0].startswith("Base : "), vb[0]["info"][:2]
+# étape passée : le calque sans étoiles va directement à la fusion
+ok(c.post(f"/api/projects/{NAME}/steps/P8/skip"))
+assert next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P9")["ready"]
 fine = {"temperature": 0.4, "teinte": -0.2, "rotation": 12, "saturation": 0.3, "vibrance": 0.4, "luminosite": 1.1, "noirs": 0.02}
-st, vs = run("P8F", [fine]); val("P8F")
-assert "G_fin" in ok(c.get(f"/api/projects/{NAME}"))["state"]["files"]
+st, vs = run("P8", [{"base": "degrade", "teinte_pretes": "rose", "c1": "#b0306e", "c2": "#ffc4e4", "force_degrade": 0.6,
+                     "K": 1.8, **fine}]); val("P8")
+files = ok(c.get(f"/api/projects/{NAME}"))["state"]["files"]
+assert "G_final" in files and ("stars_couleur" in files) == any(l.startswith("Étoiles :") for l in vs[0]["info"]), files
 run("P9"); val("P9")
 p10 = next(s for s in ok(c.get(f"/api/projects/{NAME}"))["steps"] if s["id"] == "P10")
 g4 = ok(c.get(f"/api/projects/{NAME}"))["state"]["facts"].get("grain_p4_pct")

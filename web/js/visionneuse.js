@@ -14,7 +14,7 @@ export function openViewer(step, pv, title) {
   img.src = pv.absolute ? pv.main : fileUrl(pv.main);
   $("#sel").className = "sel hidden";
   const inter = !pv.nointeract && pv.size;
-  const allowed = { view: true, zoom: inter, crop: inter && (step.interaction === "crop" || step.id === "P8" || step.id === "S4"), point: inter && step.interaction === "point" };
+  const allowed = { view: true, zoom: inter, crop: inter && (step.interaction === "crop" || step.id === "P6N" || step.id === "S4"), point: inter && step.interaction === "point" };
   for (const b of $("#modeSeg").querySelectorAll("button")) {
     b.disabled = !allowed[b.dataset.mode];
     b.classList.toggle("on", b.dataset.mode === "view");
@@ -31,7 +31,7 @@ export function setMode(m) {
   const help = {
     view: "Clique sur « Zone de zoom » pour choisir la zone montrée en détail sous chaque variante.",
     zoom: "Glisse un rectangle : il devient la zone de zoom de toutes les variantes (et des prochaines étapes).",
-    crop: V.step.id === "P8" ? "Glisse un rectangle sur un bras externe faible : il devient la zone de contrôle de l'aplanissement."
+    crop: V.step.id === "P6N" ? "Glisse un rectangle sur un bras externe faible : il devient la zone de contrôle de l'aplanissement."
       : V.step.id === "S4" ? "Glisse un rectangle : il est ajouté aux zones mesurées." : "Glisse le rectangle de cadrage (coordonnées pleine résolution, y depuis le haut).",
     point: V.step.id === "P7" ? "Clique au centre de l'amas à protéger (rayon et nombre se règlent dans la variante)." : "Clique sur le défaut : une ligne « vert x y 25 » est ajoutée (change « vert » en « remplace » pour un anneau d'étoile).",
   }[m];
@@ -81,7 +81,7 @@ export function initViewerEvents() {
       await openProject(S.project, true);
     } else if (V.mode === "crop") {
       const list = S.edit[S.sid] || initEditor(stepById(S.sid));
-      if (S.sid === "P8") list.forEach(v => { v.zone = rect.join(","); v.aplanir = true; });
+      if (S.sid === "P6N") list.forEach(v => { v.zone = rect.join(","); v.aplanir = true; });
       else if (S.sid === "S4") list.forEach(v => { v.zones = (v.zones ? v.zones + " ; " : "") + `zone${(v.zones || "").split(";").filter(Boolean).length + 1}:${rect.join(",")}`; });
       else list.forEach(v => { v.rect = rect; });
       toast("Rectangle reporté dans les réglages : " + rect.join(" "));

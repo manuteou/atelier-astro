@@ -1,4 +1,4 @@
-"""Propositions de réglage fin (P8F) : sur des images aux défauts connus, chaque proposition doit corriger son
+"""Propositions de réglage fin (étape Couleurs, P8) : sur des images aux défauts connus, chaque proposition doit corriger son
 défaut une fois appliquée avec color_ops.tune, et ne rien proposer sur une image correcte.
 Lancer : python tests/test_suggest.py"""
 import sys

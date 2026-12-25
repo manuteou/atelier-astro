@@ -32,26 +32,23 @@ PHRASES = {
            ("Garder plus d'étoiles", {"n_ciel": "+500", "plancher": "-0.02", "k": "-0.5"}),
            ("Grosses étoiles plus discrètes", {"halo": "-3", "k": "+0.5"}),
            ("Garder toutes les étoiles telles quelles", {"methode": "garder"})],
-    "P7BIS": [("Étoiles plus colorées", {"K": "+0.3"}),
-              ("Étoiles plus naturelles", {"K": "-0.3"}),
-              ("Enlever le vert des étoiles", {"vert": True})],
-    "P8": [("Couleurs plus vives", {"satu": "+0.1", "force": "+0.15"}),
-           ("Couleurs plus discrètes", {"satu": "-0.1", "force": "-0.15"}),
-           ("Plus de relief (contraste local)", {"contraste": True, "c_force": "+0.1"}),
-           ("Aplanir un fond irrégulier", {"aplanir": True})],
-    "P8F": [("Fond plus sombre", {"noirs": "+0.02", "proteger_fond": False}),
-            ("Couleurs plus vives", {"vibrance": "+0.15", "saturation": "+0.05"}),
-            ("Plus chaud", {"temperature": "+0.15"}),
-            ("Plus froid", {"temperature": "-0.15"}),
-            ("Moins vert", {"teinte": "+0.15"}),
-            ("Éclaircir les tons moyens", {"luminosite": "+0.08"}),
-            ("Assombrir un peu", {"luminosite": "-0.08"})],
+    "P8": [("Couleurs plus vives", {"vibrance": "+0.15", "saturation": "+0.05"}),
+           ("Couleurs plus discrètes", {"saturation": "-0.1", "force_gaz": "-0.15", "force_degrade": "-0.15"}),
+           ("Oxygène plus visible", {"oiii_gain": "+0.4"}),
+           ("Plus de relief (contraste local)", {"clarte": "+0.15"}),
+           ("Fond plus sombre", {"noirs": "+0.02", "proteger_fond": False}),
+           ("Plus chaud", {"temperature": "+0.15"}),
+           ("Plus froid", {"temperature": "-0.15"}),
+           ("Moins vert", {"teinte": "+0.15"}),
+           ("Éclaircir les tons moyens", {"luminosite": "+0.08"}),
+           ("Étoiles plus colorées", {"K": "+0.3"}),
+           ("Étoiles plus naturelles", {"K": "-0.3"})],
     "P10": [("Moins de grain", {"dn": "+0.1"}),
             ("Plus naturel, moins lissé", {"dn": "-0.15"})],
 }
 
 
-AVIS_UTILE = {"S3", "S3B", "S4", "P3", "P4", "P5", "P6H", "P6N", "P7", "P7BIS", "P8", "P8F", "P10"}
+AVIS_UTILE = {"S3", "S3B", "S4", "P3", "P4", "P5", "P6H", "P6N", "P7", "P8", "P10"}
 
 SAIN = ("sain", "Les réglages les plus sains d'après les mesures")
 

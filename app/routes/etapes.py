@@ -1,4 +1,4 @@
-"""Étapes : lancer, valider, passer, rejouer ; aperçus en direct (P8F, P11) ; rapport et avis."""
+"""Étapes : lancer, valider, passer, rejouer ; aperçus en direct (couleurs P8, retouches P11) ; rapport et avis."""
 import time
 
 from fastapi import APIRouter, Body, HTTPException
@@ -26,11 +26,47 @@ def run_step(name: str, sid: str, data: dict = Body(...)):
     return {"job": job.id}
 
 
-@router.get("/api/projects/{name}/live")
-def live(name: str):
-    """Aperçus réduits pour le réglage fin des couleurs en direct (P8F)."""
-    from ..steps.reglage_fin import live_sources
-    return live_sources(proj(name), int(config.load().get("live_width", 1400)))
+def _prm_couleurs(data):
+    from ..steps import STEP_MAP as SM
+    return SM["P8"].clean(data.get("params") or {})
+
+
+@router.post("/api/projects/{name}/couleurs/live")
+def couleurs_live(name: str, data: dict = Body(default={})):
+    """Calques réduits pour l'aperçu en direct des couleurs (P8), pour ces réglages ; {"manque": [...]} si un calcul
+    lent (séparation des gaz, base calculée) doit d'abord être fait (couleurs/prepare)."""
+    from ..steps.couleurs import live_sources
+    cfg = config.load()
+    return live_sources(proj(name), cfg, _prm_couleurs(data), int(cfg.get("live_width", 1400)))
+
+
+@router.post("/api/projects/{name}/couleurs/prepare")
+def couleurs_prepare(name: str, data: dict = Body(default={})):
+    """Lance (en travail suivi) les calculs lents qui manquent pour ces réglages de couleurs."""
+    from ..steps.base import Ctx
+    from ..steps.couleurs import manque, prepare
+    p = proj(name)
+    prm = _prm_couleurs(data)
+    todo = manque(p, config.load(), prm)
+    if not todo:
+        return {"pret": True}
+    if jobs.busy(p.root):
+        raise ValueError("un traitement de ce projet est déjà en cours : attendre qu'il se termine")
+    noms = {"gaz": "séparation et débruitage des gaz", "base": "base calculée"}
+    job = jobs.submit(f"{p.state['target']} · couleurs : " + ", ".join(noms[t] for t in todo),
+                      lambda j: prepare(Ctx(proj(name), config.load(), j, "P8", 0), prm), key=p.root)
+    return {"job": job.id, "manque": todo}
+
+
+@router.post("/api/projects/{name}/couleurs/suggest")
+def couleurs_suggest(name: str, data: dict = Body(default={})):
+    """Réglages fins proposés d'après des mesures de la base choisie (avant réglage fin)."""
+    from ..steps.couleurs import manque, suggest
+    p, cfg, prm = proj(name), config.load(), _prm_couleurs(data)
+    if manque(p, cfg, prm):
+        raise ValueError("la base n'est pas encore prête : attendre la fin de sa préparation")
+    reglages, lignes = suggest(p, cfg, prm)
+    return {"reglages": reglages, "lignes": lignes}
 
 
 @router.get("/api/projects/{name}/retouch")
@@ -128,20 +164,6 @@ def fullres(name: str, src: str, linear: int = 0):
     if not out.exists():
         fitsio.preview(f, out, bool(linear), width=100000, quality=92)
     return {"image": p.rel(out)}
-
-
-@router.get("/api/projects/{name}/p8f/suggest")
-def p8f_suggest(name: str):
-    """Réglages fins proposés d'après des mesures du calque couleur validé (P8)."""
-    from .. import color_ops, fitsio
-    p = proj(name)
-    from ..steps.couleurs import calque_couleur
-    g = calque_couleur(p)
-    if not g:
-        raise ValueError("valider (ou passer) d'abord les couleurs (P8)")
-    d, _ = fitsio.read(g)
-    prm, lines = color_ops.suggest(d, p.type)
-    return {"reglages": prm, "lignes": lines}
 
 
 @router.get("/api/projects/{name}/pose")

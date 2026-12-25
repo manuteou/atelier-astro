@@ -141,7 +141,7 @@ try:
         pg.click("#btnRun")
         pg.wait_for_selector("button.ok:has-text('Valider A')", timeout=60000)
         pg.click("button.ok:has-text('Valider A')")
-        pg.wait_for_function("() => !S.job && ['P7BIS', 'P7T'].includes(S.sid) && "
+        pg.wait_for_function("() => !S.job && ['P8', 'P7T'].includes(S.sid) && "
                              "(S.data.steps.find(s => s.id === 'P7T').state.variants || [])[0]?.run > %d" % n7t, timeout=60000)
         pg.wait_for_timeout(300)
         sid, st7t, toast = pg.evaluate("() => [S.sid, S.data.steps.find(s => s.id === 'P7T').state.status, "
@@ -152,8 +152,8 @@ try:
             assert sid == "P7T" and st7t != "done" and "alerte" in toast, (sid, st7t, toast)
             print("  P7 validée : P7T lancée d'elle-même, arrêt sur P7T car alerte des contrôles")
         else:
-            assert sid == "P7BIS" and st7t == "done", (sid, st7t)
-            print("  P7 validée : P7T faite et validée d'elle-même, page suivante P7BIS")
+            assert sid == "P8" and st7t == "done", (sid, st7t)
+            print("  P7 validée : P7T faite et validée d'elle-même, page suivante P8 (couleurs)")
 
         # 3. cadrage : un cadre dessiné à la souris arrive dans les réglages
         pg.evaluate("() => { S.sid = 'P0'; S.edit = {}; renderSteps(); renderMain(); }")
@@ -167,18 +167,28 @@ try:
         assert rect and rect[2] > 50, rect
         print("  cadrage à la souris :", rect)
 
-        # 4. réglage fin en direct : l'aperçu change quand un curseur bouge
-        pg.evaluate("() => { S.sid = 'P8F'; S.edit = {}; renderSteps(); renderMain(); }")
-        pg.wait_for_timeout(1500)
+        # 4. couleurs en direct : la base par gaz se prépare (travail suivi), puis l'aperçu suit les curseurs
+        pg.evaluate("() => { S.sid = 'P8'; S.edit = {}; renderSteps(); renderMain(); }")
+        pg.wait_for_function("() => { const c = document.querySelector('.live-canvas'); return c && c.width > 0; }", timeout=60000)
+        secs = pg.eval_on_selector_all(".live-section > summary", "els => els.map(e => e.textContent)")
+        assert secs[0] == "Base" and "Réglage fin" in secs and "Étoiles" in secs, secs
+        pg.wait_for_timeout(300)
         sig = "() => { const c = document.querySelector('.live-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 97) s += d[i]; return s; }"
         a = pg.evaluate(sig)
-        pg.eval_on_selector_all(".live-row input[type=range]", "els => { els[0].value = 0.8; els[0].dispatchEvent(new Event('input')); }")
+        TEMP = ("els => { const r = els.find(e => e.querySelector('label').textContent.startsWith('Température'))"
+                ".querySelector('input'); r.value = %s; r.dispatchEvent(new Event('input')); }")
+        pg.eval_on_selector_all(".live-row", TEMP % "0.8")
         pg.wait_for_timeout(300)
         assert pg.evaluate(sig) != a, "l'aperçu en direct n'a pas changé"
         pg.click("text=Proposer des réglages")
         pg.wait_for_selector(".suggest-why div")
-        print("  réglage fin : propositions affichées :", pg.inner_text(".suggest-why").replace("\n", " | ")[:140])
-        print("  réglage fin : l'aperçu suit le curseur")
+        print("  couleurs : propositions affichées :", pg.inner_text(".suggest-why").replace("\n", " | ")[:140])
+        pg.click("text=Mémoriser A")
+        pg.eval_on_selector_all(".live-row", TEMP % "-0.8")
+        pg.click("text=Mémoriser B")
+        pg.click("text=Côte à côte")
+        assert len(pg.query_selector_all(".memo-canvas")) == 2, "mémos A et B côte à côte"
+        print("  couleurs : sections", secs, "; l'aperçu suit le curseur ; mémos A/B côte à côte")
 
         # 5. retouches : un clic qui tremble pose un cercle
         pg.evaluate("() => { S.sid = 'P11'; S.edit = {}; renderSteps(); renderMain(); }")

@@ -10,7 +10,7 @@ import { zonesPicker } from "./etapes/zones.js";
 import { halosPicker } from "./etapes/halos.js";
 import { intentBar } from "./etapes/intentions.js";
 import { ficheTools } from "./etapes/fiche.js";
-import { liveTuner } from "./etapes/reglage_fin.js";
+import { liveTuner } from "./etapes/couleurs.js";
 import { retoucher } from "./etapes/retouches.js";
 import { dlgFinalize } from "./fenetres/finaliser.js";
 import { openViewer } from "./visionneuse.js";
